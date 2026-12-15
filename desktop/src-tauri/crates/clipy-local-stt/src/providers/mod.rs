@@ -16,6 +16,7 @@ use crate::local::transcribe_local;
 use crate::models::LocalModelId;
 use crate::{CancelToken, Gap, Segment, Transcript};
 
+pub mod agent_plan;
 mod assemblyai;
 mod deepgram;
 mod elevenlabs;
@@ -42,6 +43,8 @@ pub use openai::{
 /// regional endpoint, a proxy or a test server.
 #[derive(Clone, PartialEq, Eq)]
 pub enum ProviderConfig {
+    AgentPlan { api_key: String },
+    ArkApi { api_key: String },
     None,
     Local {
         model: LocalModelId,
@@ -104,6 +107,8 @@ impl ProviderConfig {
     /// The TS `kind` string.
     pub fn kind(&self) -> &'static str {
         match self {
+            ProviderConfig::AgentPlan { .. } => "agent-plan",
+            ProviderConfig::ArkApi { .. } => "ark-api",
             ProviderConfig::None => "none",
             ProviderConfig::Local { .. } => "local",
             ProviderConfig::OpenAiCompatible { .. } => "openai-compatible",
@@ -180,6 +185,8 @@ pub fn transcribe_with_provider(
     let total_ms = (duration_sec(pcm) * 1000.0).round() as u64;
     let input = AudioInput::new(pcm, cancel);
     match config {
+        ProviderConfig::AgentPlan { api_key } => agent_plan::transcribe(agent_plan::Backend::AgentPlan, pcm, api_key, cancel),
+        ProviderConfig::ArkApi { api_key } => agent_plan::transcribe(agent_plan::Backend::ArkApi, pcm, api_key, cancel),
         ProviderConfig::None => Ok(Transcript {
             segments: Vec::new(),
             engine: "none".into(),

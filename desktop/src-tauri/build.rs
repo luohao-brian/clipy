@@ -3,6 +3,14 @@ fn main() {
     {
         println!("cargo:rerun-if-changed=Info.plist");
         println!("cargo:rerun-if-changed=src/local/speech_permissions.h");
+        println!("cargo:rerun-if-changed=src/agent_plan_auth.m");
+        cc::Build::new()
+            .file("src/agent_plan_auth.m")
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .flag("-mmacosx-version-min=12.3")
+            .compile("clipy_agent_plan_auth");
+        println!("cargo:rustc-link-lib=framework=LocalAuthentication");
         println!("cargo:rerun-if-changed=src/login_item.m");
         cc::Build::new()
             .file("src/login_item.m")
@@ -19,6 +27,13 @@ fn main() {
             .flag("-mmacosx-version-min=12.3")
             .compile("clipy_clipboard");
         println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rerun-if-changed=src/cursor_hit_mac.m");
+        cc::Build::new()
+            .file("src/cursor_hit_mac.m")
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .flag("-mmacosx-version-min=12.3")
+            .compile("clipy_cursor_hit");
         println!("cargo:rustc-link-lib=framework=Carbon");
         // Talk and dictation cues played in-process (sound_cue.rs).
         println!("cargo:rerun-if-changed=src/sound_cue_mac.m");

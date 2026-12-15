@@ -32,6 +32,12 @@ whisper = ["dep:whisper-rs-sys"]
 metal = ["whisper", "whisper-rs-sys?/metal"]
 
 [dependencies]
+flate2 = "1"
+tokio = { version = "1", features = ["rt", "time", "net", "macros", "sync"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake", "connect", "rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+futures-util = { version = "0.3", features = ["sink"] }
+uuid = { version = "1", features = ["v4"] }
 # k2-fsa's own FFI crate for the sherpa-onnx C API. Pinned exactly: its build
 # script downloads the matching prebuilt native archive for this version.
 sherpa-onnx-sys = { version = "=2.0.2", default-features = false, optional = true }

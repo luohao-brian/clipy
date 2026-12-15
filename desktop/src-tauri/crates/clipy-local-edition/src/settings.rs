@@ -94,6 +94,10 @@ impl ModelPreset {
 /// How a recording is transcribed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TranscriptionKind {
+    #[serde(rename = "agent-plan")]
+    AgentPlan,
+    #[serde(rename = "ark-api")]
+    ArkApi,
     /// Apple Speech on this Mac.
     #[serde(rename = "apple")]
     Apple,
@@ -122,7 +126,9 @@ pub enum TranscriptionKind {
 }
 
 impl TranscriptionKind {
-    pub const PROVIDERS: [TranscriptionKind; 7] = [
+    pub const PROVIDERS: [TranscriptionKind; 9] = [
+        TranscriptionKind::AgentPlan,
+        TranscriptionKind::ArkApi,
         TranscriptionKind::OpenRouter,
         TranscriptionKind::OpenAi,
         TranscriptionKind::Groq,
@@ -135,6 +141,8 @@ impl TranscriptionKind {
     /// The wire id, also the key file's slot name.
     pub fn id(self) -> &'static str {
         match self {
+            TranscriptionKind::AgentPlan => "agent-plan",
+            TranscriptionKind::ArkApi => "ark-api",
             TranscriptionKind::Apple => "apple",
             TranscriptionKind::Local => "local",
             TranscriptionKind::OpenAi => "openai",
@@ -156,6 +164,8 @@ impl TranscriptionKind {
     /// Display name of a hosted provider.
     pub fn provider_name(self) -> Option<&'static str> {
         Some(match self {
+            TranscriptionKind::AgentPlan => "方舟 Agent Plan",
+            TranscriptionKind::ArkApi => "方舟 API",
             TranscriptionKind::OpenAi => "OpenAI",
             TranscriptionKind::Groq => "Groq",
             TranscriptionKind::Deepgram => "Deepgram",
@@ -171,6 +181,7 @@ impl TranscriptionKind {
     /// only one the app uses; `stt_hosts_match_the_crate` checks them).
     pub fn provider_host(self) -> Option<&'static str> {
         Some(match self {
+            TranscriptionKind::AgentPlan | TranscriptionKind::ArkApi => "openspeech.bytedance.com",
             TranscriptionKind::OpenAi => "api.openai.com",
             TranscriptionKind::Groq => "api.groq.com",
             TranscriptionKind::Deepgram => "api.deepgram.com",
@@ -833,6 +844,9 @@ impl fmt::Debug for MomentProvider {
     }
 }
 
+pub const ARK_PLAN_BASE: &str = "https://ark.cn-beijing.volces.com/api/plan/v3";
+pub const ARK_API_BASE: &str = "https://ark.cn-beijing.volces.com/api/v3";
+
 pub fn moment_provider(settings: &StoredSettings, keys: &KeyFile) -> MomentProvider {
     let model = &settings.model;
     let Some(preset) = model.preset.planner_preset() else {
@@ -843,6 +857,14 @@ pub fn moment_provider(settings: &StoredSettings, keys: &KeyFile) -> MomentProvi
         return MomentProvider::Unusable { message };
     }
     let key = keys.model_key(model);
+    let recipient_name = match model.base_url.as_deref() {
+        Some(ARK_PLAN_BASE) => "方舟 Agent Plan",
+        Some(ARK_API_BASE) => "方舟 API",
+        _ => name_for_recipient(preset),
+    };
+    if key.is_none() && matches!(model.base_url.as_deref(), Some(ARK_PLAN_BASE | ARK_API_BASE)) {
+        return MomentProvider::Unusable { message: format!("请配置{recipient_name}文本密钥") };
+    }
     if key.is_none() && preset != Preset::Custom && !preset.is_local() {
         return MomentProvider::Unusable {
             message: format!("{name} needs an API key. Add it in Settings."),
@@ -859,7 +881,7 @@ pub fn moment_provider(settings: &StoredSettings, keys: &KeyFile) -> MomentProvi
             MomentProvider::Ready {
                 config,
                 recipient: Recipient {
-                    name: name_for_recipient(preset).into(),
+                    name: recipient_name.into(),
                     host,
                 },
             }
@@ -934,6 +956,8 @@ pub fn stt_config(
         .ok_or_else(|| format!("{name} needs an API key. Add it in Settings, then Retry."))?;
     let model = nonempty(model);
     Ok(match kind {
+        TranscriptionKind::AgentPlan => Stt::AgentPlan { api_key },
+        TranscriptionKind::ArkApi => Stt::ArkApi { api_key },
         TranscriptionKind::OpenAi => Stt::OpenAiCompatible {
             base_url: OPENAI_BASE_URL.into(),
             api_key,
@@ -1010,7 +1034,7 @@ mod tests {
 
     all_variants!(Platform: Mac, Windows, Other);
     all_variants!(TranscriptionKind:
-        Apple, Local, OpenAi, Groq, Deepgram, AssemblyAi, ElevenLabs, Gemini, OpenRouter, None,
+        AgentPlan, ArkApi, Apple, Local, OpenAi, Groq, Deepgram, AssemblyAi, ElevenLabs, Gemini, OpenRouter, None,
     );
 
     fn save(value: Value) -> SaveLocalSettingsRequest {
