@@ -1,22 +1,17 @@
 {
   "name": "clipy",
-  "description": "Clipy plugins for Claude Code. Show your AI agent your screen, or let it watch any video: YouTube, Loom, X or a file on your machine.",
+  "description": "Clipy Local 本机录制与读取，仅使用已安装的本地 CLI 和所选方舟服务。",
   "owner": {
-    "name": "Clipy",
-    "url": "https://clipy.online"
+    "name": "Clipy"
   },
   "plugins": [
     {
       "name": "watch",
       "source": "./plugins/watch",
-      "description": "/watch a YouTube video, a Loom link, an X (Twitter) post or a local video file, then ask about it. Answers cite timestamps.",
+      "description": "读取本机视频或 AREC，核实讲解、时间戳和截图。只使用本地版 CLI 和所选方舟服务。",
       "category": "productivity",
       "tags": [
         "video",
-        "youtube",
-        "loom",
-        "x",
-        "twitter",
         "transcript",
         "arec"
       ]
@@ -24,25 +19,11 @@
     {
       "name": "record",
       "source": "./plugins/record",
-      "description": "/record your screen and talk Claude through it. Claude reads the recording (transcript, key moments, screenshots) and gets to work. Stays on your computer, Mac or Windows.",
+      "description": "用 Clipy Local 录制用户指定的窗口并标记操作。只使用本地版 CLI 和所选方舟服务。",
       "category": "productivity",
       "tags": [
         "screen-recording",
         "record",
-        "video",
-        "transcript",
-        "arec"
-      ]
-    },
-    {
-      "name": "clipy-record",
-      "source": "./plugins/clipy-record",
-      "description": "A Record button above the prompt. Show Claude your screen and talk it through, press stop, and Claude reads the recording and gets to work.",
-      "category": "productivity",
-      "tags": [
-        "screen-recording",
-        "record",
-        "screen-recorder",
         "video",
         "transcript",
         "arec"

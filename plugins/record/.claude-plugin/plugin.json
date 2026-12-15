@@ -1,14 +1,17 @@
 {
   "name": "record",
   "displayName": "Record",
-  "version": "1.0.6",
-  "description": "Show Claude Code instead of typing it out. /record starts a Clipy screen recording on your Mac or Windows PC; talk through what you want, say stop, and Claude reads the recording as an AREC file (transcript, key moments and a screenshot of each) and gets to work. The video stays on your computer.",
+  "version": "1.0.7-local.1",
+  "description": "用 Clipy Local 录制用户指定的窗口并标记操作。只使用本地版 CLI 和方舟 Agent Plan。",
   "author": {
-    "name": "Clipy",
-    "url": "https://clipy.online"
+    "name": "Clipy"
   },
-  "homepage": "https://clipy.online/for-agents",
-  "repository": "https://github.com/clipy-recorder/clipy",
   "license": "Apache-2.0",
-  "keywords": ["screen-recording", "record", "video", "transcript", "arec"]
+  "keywords": [
+    "screen-recording",
+    "record",
+    "video",
+    "transcript",
+    "arec"
+  ]
 }

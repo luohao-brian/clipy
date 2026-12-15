@@ -1,5 +1,5 @@
 {
   "name": "gemini-watch",
-  "version": "1.1.1",
-  "description": "Watch a YouTube video, a Loom link, an X (Twitter) post or a video file and answer questions about it with timestamps, through the Clipy CLI."
+  "version": "1.1.2-local.1",
+  "description": "读取本机视频或 AREC，核实讲解、时间戳和截图。只使用本地版 CLI 和所选方舟服务。"
 }
