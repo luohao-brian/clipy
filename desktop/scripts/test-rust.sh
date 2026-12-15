@@ -37,4 +37,20 @@ EOF
 fi
 
 cd "$TAURI_DIR"
+
+# The prebuilt dylibs use @executable_path/../Frameworks. Cargo starts
+# unit tests in the profile's deps directory, one level below the app.
+profile=debug
+for opt in "$@"; do
+  case "$opt" in
+    --release|-r|--profile=release) profile=release ;;
+    --) break ;;
+  esac
+done
+frameworks="${CARGO_TARGET_DIR:-target}/$profile/Frameworks"
+framework="$frameworks/Spacedrive.framework"
+mkdir -p "$frameworks"
+if [[ ! -e "$framework" && ! -L "$framework" ]]; then
+  ln -s "$TAURI_DIR/target/native-deps/Spacedrive.framework" "$framework"
+fi
 cargo test "$@"

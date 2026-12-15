@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "upstream": {
+    "app": {
+      "url": "https://github.com/clipy-recorder/clipy.git",
+      "commit": "db7cee28f9c0f6b5bbc9b91addb76cf6bee46073"
+    },
+    "cli": {
+      "url": "https://github.com/clipy-recorder/clipy-cli.git",
+      "commit": "e092c171bbcdb235649d12ea6e3989b01d2bf47c"
+    }
+  },
+  "base_tree": "04b664e202eccfc89ba1528437347e77f5dc307d",
+  "assets": {
+    "desktop/src-tauri/app-icon.svg": "c32bfa473972f90de743410647606f5cfcb19959",
+    "desktop/src-tauri/segmentation/selfie_segmenter.onnx": "3e22a5cb7aaf57990e80a0518c5e328038f34d2a",
+    "desktop/src-tauri/segmentation/selfie_segmenter.tflite": "a4ebd4777ede40ba04abc8e5c28a73407cb7a1a0",
+    "desktop/src-tauri/sounds/cancel.wav": "3d2888bbae4700549400dd8281e18cdd05ff6d7a",
+    "desktop/src-tauri/sounds/start.wav": "8e70c34f7de02e2246a63641ed8bff9e8b009039",
+    "desktop/src-tauri/sounds/stop.wav": "dd2124cae536a5d28a61aeab1bb21ec8bc85db65",
+    "desktop/src-tauri/tests/fixtures/local-gop.mp4": "4213d4f07c96712790055dc2e456693fab337d64",
+    "desktop/src-tauri/tests/fixtures/local-sample.mp4": "b6304e8baef5eaf1bd42f139d7e15ef5264b100a",
+    "desktop/src/assets/backgrounds/aurora.png": "4f4a360ed58cd000c012cf4b842579dfbf0a39be",
+    "desktop/src/assets/backgrounds/dunes.png": "668e1ae019e4fc0cd0079044faa93e4133a738cc",
+    "desktop/src/assets/backgrounds/studio.png": "84aad4dfb0cbb77bcc6e90bde69a511d1032a523",
+    "plugins/clipy-record/.claude-plugin/icon.png": "7d9b0ee3bfbb1eaed1171411d1ecfce36ca990b9",
+    "plugins/record/.claude-plugin/icon.png": "7d9b0ee3bfbb1eaed1171411d1ecfce36ca990b9",
+    "plugins/watch/.claude-plugin/icon.png": "7d9b0ee3bfbb1eaed1171411d1ecfce36ca990b9"
+  }
+}
