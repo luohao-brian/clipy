@@ -33,7 +33,6 @@
     "core:window:allow-start-dragging",
     "core:window:allow-set-effects",
     "core:webview:allow-create-webview-window",
-    "shell:allow-open",
     "deep-link:default",
     "dialog:allow-ask",
     "dialog:allow-save",

@@ -124,6 +124,20 @@ const CARGO_ARGS = [];
 // tauri.conf.json is the local edition's config in this repository.
 const configs = [];
 const childEnv = { ...env };
+// Tauri performs an ad hoc staging signature before packaging. Re-sign the
+// final app with our persistent identity. Do not ship an ad hoc copy in a DMG.
+const signMacApp = platform === "darwin" && command === "build" && !extra.includes("--no-bundle");
+if (signMacApp) {
+  if (extra.some((arg) => /^(-b|--bundles)(=|$)/.test(arg))) {
+    const bundle = extra.findIndex((arg) => /^(?:-b|--bundles)$/.test(arg));
+    if (bundle < 0 || extra[bundle + 1] !== "app" || (extra[bundle + 2] && !extra[bundle + 2].startsWith("-"))) {
+      console.error("本机签名只支持 --bundles app");
+      exit(2);
+    }
+  } else {
+    configs.push("--bundles", "app");
+  }
+}
 ensureMacosXcodebuildShim(childEnv);
 ensureIcons(childEnv);
 ensureMacosFfmpegFrameworkLink();
@@ -190,5 +204,15 @@ const result = spawnSync("tauri", [command, ...configs, ...extra, "--", ...CARGO
 if (result.error) {
   console.error(`[tauri-local] could not run tauri: ${result.error.message}`);
   exit(1);
+}
+if (result.status === 0 && signMacApp) {
+  const target = resolve(childEnv.CARGO_TARGET_DIR || tauriTargetDir);
+  const profile = extra.includes("--debug") ? "debug" : "release";
+  const app = join(target, profile, "bundle", "macos", "Clipy Local.app");
+  const signed = spawnSync("/usr/bin/python3", [join(scriptsDir, "sign-local-macos.py"), app], { stdio: "inherit" });
+  if (signed.status !== 0) {
+    console.error("本机签名失败。请勿安装临时签名的构建。");
+    exit(1);
+  }
 }
 exit(result.status ?? 1);
