@@ -1,570 +1,98 @@
-<p align="center">
-	<img width="150" height="150" src=".github/assets/clipy-logo.png" alt="Clipy logo">
-</p>
+# Clipy Local · Mac 中文版
 
-<h1 align="center">Clipy</h1>
+Clipy Local 在本机保留关键截图和带时间戳的文字资料。应用、CLI 和 Skill 共用设置。在列表中分别配置方舟 Agent Plan（默认）和方舟 API。列表中「当前」一列决定录制器和 CLI 使用的语音与文本服务。只有用户所选服务接收相应数据。
 
-<p align="center">
-	The open-source, AI-native screen recorder. Let any AI agent, from ChatGPT and Claude to Claude Code, Codex and Cursor, watch any video and see your screen.
-</p>
+## 在一个目录中开发
 
-<p align="center">
-	<a href="#give-your-ai-agent-eyes-in-30-seconds">Quick start</a>
-	 |
-	<a href="https://clipy.online/docs/clipy-local">Clipy Local docs</a>
-	 |
-	<a href="https://arecformat.org/spec">AREC format</a>
-	 |
-	<a href="https://github.com/clipy-recorder/clipy/discussions">Discussions</a>
-	 |
-	<a href="CONTRIBUTING.md">Contribute</a>
-	 |
-	<a href="https://clipy.online">Website</a>
-</p>
+这个仓库将 [Clipy 桌面端](https://github.com/clipy-recorder/clipy) 和 [Clipy CLI](https://github.com/clipy-recorder/clipy-cli) 的社区源码整合在同一个 Git 工作区。直接修改 `desktop/`、`cli/`、[Skill](cli/skills/clipy/SKILL.md) 和 `plugins/`，在根目录构建、测试和提交。CLI 使用桌面端的 Rust 语音识别程序。
 
-<p align="center">
-	<a href="https://www.npmjs.com/package/@clipy/cli"><img src="https://img.shields.io/npm/v/@clipy/cli?label=%40clipy%2Fcli" alt="npm"></a>
-	<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
-	<a href="https://github.com/clipy-recorder/clipy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><img src="https://img.shields.io/github/issues/clipy-recorder/clipy/good%20first%20issue?label=good%20first%20issues&color=7057ff" alt="Good first issues"></a>
-	<a href="https://github.com/clipy-recorder/clipy/discussions"><img src="https://img.shields.io/github/discussions/clipy-recorder/clipy?label=discussions" alt="Discussions"></a>
-</p>
-
-<p align="center">
-    <a href="https://x.com/clipyhq">X</a>
-    |
-    <a href="https://www.linkedin.com/company/clipyonline/">LinkedIn</a>
-    |
-    <a href="https://www.producthunt.com/products/clipy-2">Product Hunt</a>
-    |
-    <a href="https://www.facebook.com/people/Clipy/61571411081419/">Facebook</a>
-    |
-    <a href="https://apps.apple.com/app/clipy-screen-recorder/id6836756677">iPhone & iPad</a>
-    |
-    <a href="https://play.google.com/store/apps/details?id=online.clipy.android">Android</a>
-</p>
-
-<p align="center">
-	<a href="https://chromewebstore.google.com/detail/clipy-screen-recorder-for/kpoeghpnpjdaglohmnemgkljahinendl"><img src=".github/assets/add-to-chrome.svg" width="400" alt="Add Clipy to Chrome, free to start"></a>
-</p>
-
-<p align="center">
-	<b>Highly recommended: start with the Chrome extension.</b><br>
-	It is the quickest way to get a feel for Clipy. Record a bug, share the link, and see how your team and your AI agent act on it. Free to start.
-</p>
-
-## Table of contents
-
-- [Give your AI agent eyes in 30 seconds](#give-your-ai-agent-eyes-in-30-seconds)
-- [How it works](#how-it-works)
-- [What Clipy is](#what-clipy-is)
-- [Watch: Clipy open source in 90 seconds](#watch-clipy-open-source-in-90-seconds)
-- [Why Clipy](#why-clipy)
-- [Screenshots](#screenshots)
-- [Get Clipy](#get-clipy)
-- [Record with the Clipy app](#record-with-the-clipy-app)
-- [Try Clipy and help shape it](#try-clipy-and-help-shape-it)
-- [Self-hosting](#self-hosting)
-  - [Troubleshooting](#troubleshooting)
-  - [Deployment options](#deployment-options)
-  - [Build the desktop app](#build-the-desktop-app)
-- [Drive it from an agent](#drive-it-from-an-agent)
-- [Try the moment planner](#try-the-moment-planner)
-- [What is in this repository](#what-is-in-this-repository)
-- [Where your data goes](#where-your-data-goes)
-- [FAQ](#faq)
-- [Contribute](#contribute)
-- [License](#license)
-
-## Give your AI agent eyes in 30 seconds
-
-In Claude Code:
-
-```text
-/plugin marketplace add clipy-recorder/clipy
-/plugin install watch@clipy
-```
-
-Then hand it any video and ask:
-
-```text
-/watch https://www.youtube.com/watch?v=<id> what are the setup steps?
-/watch https://www.loom.com/share/<id> list every bug the speaker points out
-/watch https://x.com/<user>/status/<id> what does this demo show?
-/watch ./demo.mov summarize this
-```
-
-No account and no login. YouTube captions and Loom transcripts are fetched on
-your machine, an X post's video is downloaded and transcribed on your machine,
-and a video file is transcribed on your machine. Claude answers
-with the timestamps behind each claim, so you can check them in seconds.
-Details in [plugins/watch](plugins/watch/README.md).
-
-### Show Claude your screen
-
-```text
-/plugin install clipy-record@clipy   # a Record with Clipy button above the prompt
-/plugin install record@clipy         # the /record command
-```
-
-Press **Record with Clipy**, show Claude the bug, the design or the flow while
-you talk it through, then press **Stop and send**. Claude gets what you said,
-what you clicked and a screenshot of each moment that matters, and gets to
-work. No prompt to write, no screenshots to paste.
-
-The button records through **Clipy Local**, the desktop app in this
-repository ([build it](#build-the-desktop-app), no account needed), or
-through the [Clipy app](https://clipy.online/download) for Mac and Windows,
-where `npx @clipy/cli@latest setup claude` sets everything up in one line.
-Details in [plugins/clipy-record](plugins/clipy-record/README.md) and
-[plugins/record](plugins/record/README.md).
-
-<a href="https://clipy.online/video/jq4rktjwisp4"><img src=".github/assets/claude-setup-video.jpg" alt="Play the 90-second film: set up Clipy for Claude Code, then show Claude your screen with /record or the Record with Clipy button"></a>
-
-### Codex, Cursor and any other agent
+本机版面向 Apple Silicon Mac。准备 Git 2.43+、Python 3.10+、Node.js 22+、pnpm 10、稳定版 Rust 和 Xcode 命令行工具。导入视频需要本机 FFmpeg。首次构建要联网下载公开源码与依赖。
 
 ```bash
-npm i -g @clipy/cli
-clipy agents install codex        # or: cursor, claude
-clipy context import "https://www.youtube.com/watch?v=<id>"
+git clone https://github.com/luohao-brian/clipy.git
+cd clipy
+npm run setup:local
+# 新 Mac 首次创建签名身份
+/usr/bin/python3 desktop/scripts/sign-local-macos.py --init
+npm run build:local
 ```
 
-The last line writes a folder with `recording.arec`. Hand that file to any
-agent that reads files, or attach it in ChatGPT, Claude or Gemini along with
-its referenced screenshots and video. Gemini CLI users can install the same
-`/watch` command directly: [plugins/gemini-watch](plugins/gemini-watch/README.md).
+构建得到 `desktop/src-tauri/target/release/bundle/macos/Clipy Local.app` 和 `cli/dist/`。开发中可单独执行 `npm run build:desktop` 或 `npm run build:cli`。在根目录用 `node cli/dist/index.js --version` 核对命令行版本。[CLI 安装说明](cli/README.md)介绍了本地打包。通用 Skill 从 `cli/skills/clipy/SKILL.md` 安装到 `~/.agents/skills/clipy/SKILL.md`。
 
-### One-command setup repos
+首次运行 `npm run setup:local` 会恢复锁定版本的公共图标、提示音、分割模型和测试媒体。它们仅保存在被忽略的本地路径。再次执行 `npm run assets` 可补齐缺失资源，已修改的文件会保留并提示检查。
 
-Each of these small repos wraps one of the setups above in a single install
-command:
+## 录制与设置
 
-- [claude-code-screen-recorder](https://github.com/clipy-recorder/claude-code-screen-recorder)
-  sets up the Record with Clipy button, `/record` and `/watch` in Claude Code.
-- [claude-watch-video](https://github.com/clipy-recorder/claude-watch-video)
-  installs `/watch` in Claude Code, Codex, Cursor, Windsurf or OpenCode, with
-  no account.
-- [codex-screen-recorder](https://github.com/clipy-recorder/codex-screen-recorder)
-  sets up Clipy for Codex, or only the Clipy skill with `--skill-only`.
-- [video-to-markdown](https://github.com/clipy-recorder/video-to-markdown)
-  turns a YouTube video, a Loom link or a video file into a Markdown file with
-  the transcript, key moments and screenshots.
-- [clipy-mcp](https://github.com/clipy-recorder/clipy-mcp)
-  is the screen recording MCP server, for any MCP client.
+1. 打开「设置 → 模型与转写」，点击接入点名称进入该服务的独立配置页。方舟 Agent Plan 的语音和文本共用一把密钥。方舟 API 需要分别填写方舟文本密钥和豆包语音 X-Api-Key。「保存配置」只更新选中服务的密钥和模型，其他服务的草稿会保留到离开本页。回到列表，点击「当前」列的单选框即可切换，录制器和 CLI 下次处理时生效。输入框留空可保留原密钥。点击眼睛可显示输入内容，查看已保存的密钥需要本机验证。切换窗口或等待 15 秒会自动隐藏。
+2. 语音识别使用豆包流式语音识别 2.0 普通话。文本模型根据转写和交互线索选取时间点，也用于会议纪要。默认使用 Doubao Seed 2.1 Lite，可选择 DeepSeek V4.1 Flash、GLM 5.3 Flash。两种服务各自记住文本模型。截图由本机提取，模型没有查看画面。
+3. 从录制器选择要演示的窗口，需要旁白时打开麦克风，开始录制后操作并讲解。停止后在本地资料库打开录制。默认根目录为 `~/Movies/Clipy`，默认长期保存。可在应用中更改目录。已有安装也可在应用配置目录的 `default-library.json` 用 `folder` 指定本机绝对路径，应用内的明确选择优先。
+4. 在本机运行 `clipy doctor --json` 确认 `local`、`provider`、`hasKey`、`speechProvider`、`hasSpeechKey` 和当前应用状态。两项服务应一致，旧配置如有混用会暂停远程处理，进入要使用的接入点，确认模型后点击「修复并使用此配置」。CLI 录制默认关闭麦克风和系统音频，可按需启用。
 
-## How it works
+## 保存方式
 
-```text
- video file, YouTube, Loom or X link, or your screen
-        |
-        v
- transcript      on your machine: Apple speech on macOS, Parakeet or Whisper
-        |        elsewhere, or YouTube and Loom captions
-        v
- key moments     rules on your machine: highlights, drawings, clicks, pointer
-        |        rests; add a model (Ollama, LM Studio or your own key) for
-        |        spoken cues like "this button" or "it breaks here"
-        v
- frames          one screenshot per moment, extracted with ffmpeg
-        |
-        v
- recording.arec  plain Markdown your agent reads: transcript, moments,
-                 screenshots and timestamps
-```
+新录制默认使用轻量模式。在「设置 → 偏好设置 → 录制文件 → 保存方式」可切换完整模式。录制开始时确定本条设置，既有录制不受影响。轻量模式在转写、选帧、截图和 AREC 校验成功后移除 MP4，保留截图、转写和结构化 JSON。异常、缺帧或处理不完整时保留视频。完整模式始终保留视频。录制开启独立会议音轨时，等待会议处理成功再清理视频，会议分轨单独保留。
 
-[AREC](https://arecformat.org/spec) is an open format, version 1.4, with a
-public-domain (CC0) spec and an MIT validator, so any tool can write it and
-any agent can read it.
+单次录制或导入可在 `clipy record`、`clipy session start`、`clipy context import` 后加 `--storage full` 或 `--storage light`，不会更改偏好设置。导入只清理新目录中的工作副本，源文件始终保留。需要回放、重新转写、检查短暂闪烁或动画时，录制前选完整模式。
 
-See the [annotated AREC walkthrough](docs/arec-walkthrough.md) for a
-section-by-section tour of a
-[sample `recording.arec`](docs/examples/sample/recording.arec).
+读取时用 `clipy context read "/绝对路径/recording.arec" --json` 检查 `storageMode`、`videoRetained`、`storageWarning` 和正文中的处理状态。轻量录制没有原片是正常情况。按相对路径核对截图，结合 `frames.json` 和 `recording.cursor.json`（如有）还原时间顺序。仅在视频存在并获授权时回看，截图之间的变化无法从静帧推断。
 
-## What Clipy is
+目录整体迁移可保留相对链接。Mac 录制期间，已开启的麦克风与系统音频混音后每 200 毫秒一包发送。全程静音跳过识别。中间结果暂存于本次录制目录的 transcript.live.json，结束时清理。停止后写入最终转写与词级时间。取消会停止后续发送，已发出的音频无法撤回。识别失败保留本机视频，可手动重试。已有字幕可用 `clipy context import /路径/视频.mp4 --transcript /路径/字幕.srt` 跳过转写。已有资料用 `clipy context read /路径/recording.arec` 在本机直接读取。
 
-<img src=".github/assets/bug-recording.png" alt="Clipy recording a checkout bug in Chrome, with the camera bubble and drawing tools">
+选中的点击和语音关联点击各取前后两帧。前帧取按下前 80 毫秒，后帧取松开后 560 毫秒，遇到下一次点击或录制结束会提前截取。实际解码时间落在错误一侧时会标明缺口。`frames.json` 中的 `clickAtMs` 指点击，`frameTimeMs` 指视频实际帧，`clickPhase` 区分前后。间隔过短、长动画或异步请求可能需要回看原视频。
 
-Clipy is the AI-native screen recorder. Record your screen, camera and voice,
-and Clipy turns the take into something both people and AI agents can use: a
-share link anyone can watch with no signup, plus the transcript, summary, key
-moments and a screenshot of each moment, ready for Claude, ChatGPT, Codex,
-Cursor or any other agent to read.
+### macOS 权限和设置向导
 
-Use Clipy for bug reports, product reviews, sales demos, support and
-onboarding walkthroughs, design feedback, async standups and any moment where
-showing is faster than writing it down.
+录制屏幕或窗口需要「屏幕与系统音频录制」权限。屏幕可用时，重新启动直接进入菜单栏录制器。需要旁白或摄像头时再单独授权相应设备。麦克风尚未获准时，设备列表和音量预览不会主动申请权限，选择带麦克风录制后才会询问。
 
-## Watch: Clipy open source in 90 seconds
+「辅助功能」用于读取点击位置的控件信息、自动粘贴等可选功能。可在设置向导末页手动打开系统设置。macOS 可能将它列在「隐私与安全性 → 设备控制和数据访问」。它不会阻挡录屏、转写或完成向导。
 
-<a href="https://clipy.online/video/f8lshuommnk5"><img src=".github/assets/oss-guide-video.jpg" alt="Play the 90-second guide to open-source Clipy: install the CLI, record locally, AREC, hand it to your AI agent, /watch any video"></a>
+早期临时签名的权限可能绑定旧程序的哈希，所以系统开关开启时，新进程仍可能被拒绝。各项授权独立保存。只有需要上述可选功能且确认旧授权失效时，才需要在对应列表中移除旧的 Clipy Local，重新添加 `/Applications/Clipy Local.app` 并按系统提示确认。已经可用的录屏权限可保持原样。
 
-Install the CLI, record on your own machine, turn every take into an AREC,
-hand it to Claude Code, Codex or Cursor, and let any AI agent watch a YouTube
-link, a Loom link, an X post or a video file.
-[Watch it on Clipy](https://clipy.online/video/f8lshuommnk5), or give your
-agent the [agent-readable version](https://clipy.online/video/f8lshuommnk5.arec).
+## 数据流
 
-## Why Clipy
+| 服务 | 内容与接收域名 | Agent Plan 路径 | 标准 API 路径 |
+| --- | --- | --- | --- |
+| 实时语音 | 录屏混音，`wss://openspeech.bytedance.com` | `/api/v3/plan/sauc/bigmodel_async` | `/api/v3/sauc/bigmodel_async` |
+| 文件转写 | 重试、听写、会议分轨或导入视频的音频，`wss://openspeech.bytedance.com` | `/api/v3/plan/sauc/bigmodel_nostream` | `/api/v3/sauc/bigmodel_nostream` |
+| 文本 | 选帧所需的转写、标记和操作信息，或纪要所需的会议文字、标题和应用信息，`https://ark.cn-beijing.volces.com` | `/api/plan/v3/chat/completions` | `/api/v3/chat/completions` |
 
-- **Show, don't type.** Record a tab, a window or the whole screen, talk it
-  through, and draw on the page while you do.
-- **Your agent watches too.** Every recording becomes an
-  [AREC](https://arecformat.org/spec), an open plain-text format with the
-  transcript, clicks, key moments and screenshots. Paste the link or the file
-  path into Claude Code, Codex or Cursor and it knows what you showed it.
-- **Share in seconds.** Clipy uploads while you record, so the link is ready
-  when you stop. Viewers watch without an account.
-- **Runs on your machine.** The desktop app and the CLI in this repository
-  build the AREC locally, with on-device transcription. Pick a model running
-  on your own computer and nothing leaves it.
-- **Everywhere you record.** macOS, Windows, Linux (the desktop app on X11,
-  and the CLI), Chrome, iPhone and Android.
-- **Bring any video.** Hand your agent a YouTube link, a Loom link, an X post
-  or a video file and it gets the same agent-readable context.
+系统钥匙串分开保存密钥，`~/Library/Application Support/online.clipy.local/agent-plan.json` 只存服务选择及模型 ID。没有对应钥匙串记录时，进程可读取 `ARK_AGENT_PLAN_API_KEY`（套餐）、`ARK_API_KEY`（标准文本）或 `ARK_TTS_X_API_KEY`（标准语音）。桌面录制目录中的 `disclosure.json` 记录拟发送的接收方。请求失败不会切换服务。语音识别失败可在本地资料库重试。文本选帧失败会保留规则生成的时间点并记录原因。会议区分麦克风和通话轨，通话对端合并显示。
 
-## Screenshots
+本地 CLI 从 [cli](cli) 构建，Skill 文件安装在 `~/.agents/skills/clipy/SKILL.md`。直接读取现成 AREC 无需调用模型。只将内容交给你允许的 Agent，外部 Agent 自己使用的模型由其宿主管理。
 
-| Hand off to your AI agent | Share the link instantly |
-| --- | --- |
-| <img src=".github/assets/agent-handoff.png" alt="A Clipy recording with the hand off to your AI agent panel"> | <img src=".github/assets/share-link.png" alt="The Clipy extension with the share link copied after stopping"> |
-| **Draw on the page while you talk** | **Start from any tab in one click** |
-| <img src=".github/assets/draw-on-page.png" alt="Drawing on a web page during a Clipy recording"> | <img src=".github/assets/start-recording.png" alt="Starting a Clipy recording from the current tab with camera and mic"> |
+## 保留 macOS 应用身份
 
-## Get Clipy
+首次在新的 Mac 上构建前，进入 `desktop` 运行 `/usr/bin/python3 scripts/sign-local-macos.py --init`。只需初始化一次。加密的签名身份保存在 `~/Library/Application Support/ClipyLocalBuild/identity.p12`，密码在本机钥匙串。保留这两项，勿提交或分发。构建不会向系统添加信任根，也不会读写系统隐私授权数据库。
 
-| App | Get it |
-| --- | --- |
-| Desktop app for macOS and Windows | [Download Clipy](https://clipy.online/download), or build it from this repository (below) |
-| Clipy Local for Linux (deb, AppImage, rpm) | Build it from this repository ([below](#build-the-desktop-app)) |
-| iPhone and iPad | [App Store](https://apps.apple.com/app/clipy-screen-recorder/id6836756677) |
-| Android | [Google Play](https://play.google.com/store/apps/details?id=online.clipy.android) |
-| Chrome extension | [Chrome Web Store](https://chromewebstore.google.com/detail/clipy-screen-recorder-for/kpoeghpnpjdaglohmnemgkljahinendl) |
-| Command line (macOS, Windows, Linux) | `npm i -g @clipy/cli` |
-| Web app | [Clipy Online](https://clipy.online/) |
-
-The full product docs live at [clipy.online/docs](https://clipy.online/docs).
-
-Not sure whether to use hosted or local recording? See the [hosted vs. local AREC comparison](docs/hosted-vs-local.md).
-
-Want to know why a moment was or wasn't picked? See [how Clipy Local picks moments](docs/moments.md).
-
-## Record with the Clipy app
-
-1. Get Clipy for your device:
-   - [iPhone and iPad (App Store)](https://apps.apple.com/app/clipy-screen-recorder/id6836756677)
-   - [Android (Google Play)](https://play.google.com/store/apps/details?id=online.clipy.android)
-   - [Desktop app (macOS and Windows)](https://clipy.online/download)
-   - [Web app](https://clipy.online/)
-   - Or add the [Chrome extension](https://chromewebstore.google.com/detail/clipy-screen-recorder-for/kpoeghpnpjdaglohmnemgkljahinendl).
-2. Pick a tab, window or screen, and turn the camera and mic on or off.
-3. Record and talk. Draw on the page, or hold Control in the desktop app to highlight what you mean.
-4. Stop. The link is already copied.
-5. Send it to a person, or paste it into your AI agent.
-
-## Try Clipy and help shape it
-
-We build Clipy with the people who use it. Tell us how the Chrome extension,
-the iPhone and Android apps, the web app and the desktop app work for you.
-
-1. Get Clipy for your device:
-   - [iPhone and iPad (App Store)](https://apps.apple.com/app/clipy-screen-recorder/id6836756677)
-   - [Android (Google Play)](https://play.google.com/store/apps/details?id=online.clipy.android)
-   - [Desktop app](https://clipy.online/download)
-   - [Web app](https://clipy.online/)
-   - [Chrome extension](https://chromewebstore.google.com/detail/clipy-screen-recorder-for/kpoeghpnpjdaglohmnemgkljahinendl).
-2. Use it for something real: a bug report, a demo, a walkthrough for a
-   teammate.
-3. When something does not work as expected, record it with Clipy and
-   [send an app report](https://github.com/clipy-recorder/clipy/issues/new?template=app_bug_report.yml)
-   with the share link. Ideas go in a
-   [feature request](https://github.com/clipy-recorder/clipy/issues/new?template=feature_request.yml)
-   or in [Discussions](https://github.com/clipy-recorder/clipy/discussions).
-
-We read every report. Reports we reproduce get the `confirmed` label, and we
-credit the person who sent it when the change ships.
-
-## Self-hosting
-
-Everything in this repository runs on hardware you own. There is no server to
-stand up: recordings, transcripts, screenshots and the AREC stay in a folder
-on your machine, and your agent reads them from disk.
-
-The fastest way to run it is the CLI with `--local`:
+以后在 `desktop` 运行 `pnpm run tauri:build`。看到「Clipy Local 签名验证通过」后，退出空闲的 Clipy Local，用 `src-tauri/target/release/bundle/macos/Clipy Local.app` 更新 `/Applications/Clipy Local.app`。安装前可用以下命令核对签名。
 
 ```bash
-npm i -g @clipy/cli
-clipy models download english-fast          # on-device speech, one-time download
-clipy speech install                        # the engine that runs it (about 35 MB)
-clipy record --local --mic --max 120        # press Enter or Ctrl-C to stop
+codesign --verify --deep --strict "src-tauri/target/release/bundle/macos/Clipy Local.app"
+codesign -d -r- "src-tauri/target/release/bundle/macos/Clipy Local.app"
 ```
 
-Use `--mic` to include your microphone for spoken transcription. Omit it for
-a recording without microphone audio.
+本地证书只用于本机开发安装。指定要求应同时包含 `online.clipy.local` 和固定的证书指纹。直接使用原始 Tauri 命令、运行调试二进制或更换证书会改变应用身份。首次使用新身份时需按 macOS 提示为录屏等功能单独授权，系统可能定期要求再次确认。
 
-The last line prints the path of `recording.arec`. Give that path to your
-agent. `clipy context import demo.mov --local` does the same for a video file,
-and `clipy local status` shows your settings.
+## 同步社区和提交
 
-If you know the spoken language, set `transcription.language` in the local
-config file. For example, to transcribe Spanish on-device, download the
-`multilingual` model and use this setting.
+[版本锁](upstream.lock.json) 记录两个上游的提交、筛选后的基线树和本地资源的 Git 对象 ID。日常改动保存在本仓库的提交里。同步时以旧基线为共同祖先，对当前源码和新社区版本做三方合并。上游分支和未经筛选的媒体历史不会成为本仓库的提交祖先。
 
-```json
-{ "transcription": { "kind": "local", "model": "multilingual", "language": "es" } }
-```
+1. 提交当前修改，保持工作区干净。执行 `npm run sync` 查看两个上游的最新提交和差异。默认只预览。
+2. 复核提议的完整 SHA 后执行 `python3 tools/upstream.py sync --app "$APP_SHA" --cli "$CLI_SHA" --apply`。命令只更新本地文件和暂存区。出现冲突、未知文件类型或本机文件重名时会停止。
+3. 查看 `git diff --cached`，运行 `npm run test:local`。原生测试在 `desktop` 执行 `bash scripts/test-rust.sh --locked --release --lib`。共享包另用 `pnpm install --frozen-lockfile && pnpm test` 验证。
+4. 在这个目录执行 `git commit` 和 `git push origin main`。`python3 tools/upstream.py verify` 可独立复核基线。发生冲突时先依据输出列出的文件移植本地改动，再试合并。不要将原始社区分支直接合入公开分支。
 
-`CLIPY_TRANSCRIBE_LANGUAGE` overrides the file for any transcription engine.
-Use a two-letter ISO 639-1 code supported by your model. Codes are saved in
-lowercase. To use the engine's default, omit the field and unset the env var.
-The `english-fast` model accepts only `en`.
+## 发布安全
 
-To let a model pick spoken moments too ("this button", "it breaks here"), start
-Ollama and run `ollama list`. Use the name from the `NAME` column, including
-its tag. If you have no models yet, `ollama pull qwen2.5:3b` installs the one
-used in this example:
+`.gitignore` 排除录制、截图、音轨、转写、轨迹、签名、密钥和本机配置。每个开发克隆都要单独启用本地检查。安装支持命名钩子的 Git 2.56+ 和 Gitleaks 8.30+，并为当前仓库配置 GitHub 提供的 noreply 提交邮箱。
 
 ```bash
-export CLIPY_MODEL_PROVIDER=ollama
-export CLIPY_MODEL=qwen2.5:3b
-clipy local status
-clipy record --local --mic
+python3 tools/privacy.py install
+python3 tools/privacy.py audit
 ```
 
-On Windows, set the same variables in PowerShell:
+提交检查读取暂存区。推送检查覆盖待发布分支的完整历史，包括后续已删除的文件。更新检查脚本后再次运行安装命令。GitHub Actions 在推送后复核。提交前仍请查看差异，尤其注意日志片段、用户数据和测试文本。
 
-```powershell
-$env:CLIPY_MODEL_PROVIDER = "ollama"
-$env:CLIPY_MODEL = "qwen2.5:3b"
-clipy local status
-clipy record --local --mic
-```
+## 项目来源
 
-Or in Command Prompt:
-
-```bat
-set CLIPY_MODEL_PROVIDER=ollama
-set CLIPY_MODEL=qwen2.5:3b
-clipy local status
-clipy record --local --mic
-```
-
-For LM Studio or a custom endpoint, see the [provider settings](packages/config/README.md).
-
-Hosted providers work the same way (`openrouter`, `openai`, `gemini`, `groq`)
-with `CLIPY_MODEL_API_KEY`, or save the choice with
-`clipy local setup --model-provider ...`.
-
-### Troubleshooting
-
-Start with `clipy doctor --local`. It checks local mode only, makes no request
-to Clipy, and prints a fix hint for anything that is missing. The CLI needs
-Node.js 18.17 or newer (`node --version`).
-
-- **`no X display to record: DISPLAY is unset`** (Linux servers, containers
-  and CI). There is no screen to capture. To record a private virtual display
-  instead, run `clipy record --local --virtual-display --max 30`. It needs
-  ffmpeg with x11grab, Xvfb, xauth, libxtst6 and Python 3 (on Ubuntu:
-  `sudo apt-get install ffmpeg xvfb xauth libxtst6 python3`). To record a real
-  screen, run the command from a desktop session, or point `--x-display :N`
-  at the display. To record a web page rather than a screen, use `--url`.
-- **`no speech model downloaded`, or the speech engine is not installed.**
-  On-device transcription needs two one-time downloads:
-  `clipy models download english-fast` (about 104 MB; `multilingual` is about
-  161 MB) and `clipy speech install` (about 35 MB). `clipy doctor --local`
-  shows which one is missing. To skip the downloads, transcribe with your own
-  key instead: `clipy local setup --transcribe openai --transcribe-key -`.
-- **`0 transcript segments`.** Microphone capture is off unless you pass
-  `--mic`, so a take without it has no speech to transcribe. Record again
-  with `--mic`.
-- **`--out ... is not empty`.** Clipy does not write into a folder that
-  already holds files. Choose a new folder, or add `--force` to replace the
-  take that is there. Without `--out`, each take gets its own folder under
-  `~/clipy/recordings/`.
-  
-### Deployment options
-
-| Method | Best for |
-| --- | --- |
-| Desktop app built from `desktop/` | A menu-bar app on macOS or a tray app on Windows and Linux that records your screen, camera and voice |
-| CLI with `--local` | macOS, Windows and Linux, scripts and agents |
-| `clipy record --local --url <page>` | CI and servers: record a web page headlessly and keep the AREC as a build artifact |
-
-### Build the desktop app
-
-`desktop/` is the Clipy desktop app for macOS, Windows and Linux, built with
-Tauri 2 (Rust) and React. You need Rust 1.88 or newer, Node.js 20.19 or newer
-and pnpm.
-
-```bash
-cd desktop
-pnpm install --frozen-lockfile
-pnpm setup:native-deps  # macOS, once: downloads the FFmpeg framework
-pnpm tauri:dev          # run it
-pnpm tauri:build        # build the app bundle, installer or Linux packages
-```
-
-Windows needs FFmpeg 7 shared libraries, and Linux needs the WebKitGTK,
-PipeWire, X11 and FFmpeg development packages; the full steps are in
-[desktop/README.md](desktop/README.md). On Linux the build makes a .deb, an
-AppImage and an .rpm. Clipy Local there records the screen, a window or a
-region on X11, the microphone and system audio, and a V4L2 camera, with
-on-device transcription and the agent bridge. Wayland: in progress.
-
-## Drive it from an agent
-
-On macOS, an agent can record through the desktop app with the CLI. Keep the
-app running, then:
-
-```bash
-clipy sources --local --source mac-screen                  # displays and windows the app can see
-clipy record --local --source mac-screen --for 60          # one take, up to 60 seconds
-clipy record --local --source mac-screen --window "Safari" --for 30
-```
-
-For a take the agent starts, drives and stops itself:
-
-```bash
-clipy session start --local --source mac-screen
-clipy mark "Opened the settings page"
-clipy session stop --local                                 # waits for the app to finish
-```
-
-Each command ends by printing the path of the take's `recording.arec`, which
-the agent then reads. `--json` prints the result as JSON instead. The first
-take an agent starts asks for your consent in the app.
-
-## Try the moment planner
-
-`examples/plan-moments.mjs` runs the moment planner on the sample recording in
-`packages/moments/test/fixtures/flare-sample.json`. It uses no model provider,
-so nothing leaves your machine and no key is needed. It prints each moment's
-time, source and caption (the planner calls the caption `reason`).
-
-You need Node.js 20.19 or newer and pnpm. Run the commands from the repository root.
-
-```bash
-pnpm install
-pnpm build
-node examples/plan-moments.mjs
-```
-
-On the sample you get the hold-Control highlight (`flare`) at 00:20.223 and
-the clicks. The script builds the planner input the same way
-`packages/moments/test/planMoments.test.ts` does, so it is the shortest way to
-see how `planMoments` is called.
-
-## What is in this repository
-
-| Path | What it does |
-| --- | --- |
-| `desktop/` | The Clipy desktop app for macOS, Windows and Linux, including [meeting notes](docs/meetings.md): who said what on a call, a summary, decisions and action items, with no bot in the call. |
-| `packages/moments` | Picks the moments worth a screenshot. Rules on your machine find highlights, drawings, clicks and pauses; with a model it also finds what you pointed at while talking. |
-| `packages/config` | Settings: which model picks spoken moments and how recordings are transcribed, from a config file and env vars. |
-| `packages/capture` | Records the screen with ffmpeg on macOS, Windows and Linux, with a pointer and click sidecar where the OS allows it. |
-| `packages/transcribe` | Turns speech into timestamped segments: downloadable on-device models, or your own key for OpenAI, Groq, Deepgram, AssemblyAI, ElevenLabs, Gemini, Rev.ai or Speechmatics. |
-| `plugins/watch` | The Claude Code plugin that lets an agent watch any video. |
-| `plugins/record` | The Claude Code plugin that records your screen through the Clipy app (Mac, Windows) or Clipy Local (also Linux) so you can show an agent what you mean. |
-| `plugins/clipy-record` | The Record with Clipy button above the prompt in Claude Code. |
-| `plugins/gemini-watch` | The Gemini CLI extension with the same `/watch` command, generated from the Claude watch skill. |
-
-## Where your data goes
-
-Moment selection works with no key at all. To add spoken cues, point it at any
-OpenAI-compatible endpoint: OpenRouter, OpenAI, Google Gemini, Groq, or a model
-running on your machine with Ollama or LM Studio.
-
-| Choice | What leaves your machine |
-|---|---|
-| No model provider and on-device transcription | Nothing from your recordings. |
-| Opening the Clipy Local app | One request to clipy.online for the offer card on the home screen, in the app's language. It carries no recording, account, cookie or device ID; like any web request, it shows your IP address. |
-| Ollama or LM Studio | Nothing: the model runs on your machine. |
-| A model provider (OpenRouter, OpenAI, Gemini, Groq or a custom URL) | The transcript text, the labels of what you clicked, and a bounded sample of pointer and key events go to that provider, under its terms. Video and screenshots do not. With OpenRouter, requests also name the app (`HTTP-Referer: https://clipy.online`, `X-Title: Clipy`), as OpenRouter asks apps to. |
-| On-device transcription | Nothing: the audio stays on your machine. |
-| A transcription key (OpenAI, Groq, Deepgram, AssemblyAI, ElevenLabs, Gemini, Rev.ai or Speechmatics) | The audio goes to that provider, under its terms. Speechmatics uses its EU1 endpoint, and Clipy asks it to delete the job (audio and transcript) when the run ends. |
-| Watching an X post (`/watch` or `clipy context import <x-post-url>`) | The post's id goes to X's public embed service, and the video is downloaded from X to your machine. No X account is used, and nothing goes to Clipy. |
-| Meeting notes from a model provider | The meeting transcript, with speaker names, goes to that provider, under its terms. With Ollama or LM Studio, nothing leaves your machine. See [meeting notes](docs/meetings.md#where-your-data-goes). |
-
-## FAQ
-
-**Does it work with ChatGPT, Claude and other AI agents?**
-Yes. Every recording becomes a `recording.arec`: plain Markdown with the transcript, the key moments and a
-screenshot of each. Attach it in ChatGPT, Claude or Gemini, or hand it to any agent that reads files. Coding
-agents get one-line setups below.
-
-**Is there a screen recorder for Claude Code?**
-Yes. `npx @clipy/cli@latest setup claude` adds a **Record with Clipy** button above the Claude Code prompt and
-a `/record` command. Record your screen and talk, press stop, and Claude reads the transcript, the key moments
-and a screenshot of each. Details in [plugins/clipy-record](plugins/clipy-record/README.md).
-
-**Can Claude watch videos?**
-With the [`watch` plugin](plugins/watch/README.md), yes: `/watch` a YouTube link, a Loom link, an X post or a video file
-and Claude answers with timestamps. No account needed.
-
-**How do I show Claude Code a bug?**
-Press **Record with Clipy**, reproduce the bug while you say what you expected, and press **Stop and send**.
-Claude gets each click, what you said at that moment and a screenshot, so you don't write reproduction steps.
-
-**Does it work with Codex and Cursor?**
-Yes. `npx @clipy/cli@latest setup codex` (or `cursor`, `windsurf`, `opencode`) installs the skill and the
-[MCP server](https://github.com/clipy-recorder/clipy-mcp). Any agent that reads files can read a
-`recording.arec`.
-
-**How do I turn a video into Markdown?**
-`npx @clipy/cli@latest context import <YouTube, Loom or X link>`, or a file with `--local`. It writes
-`recording.arec`: the transcript, key moments and frames in plain Markdown. See
-[the AREC walkthrough](docs/arec-walkthrough.md).
-
-**Does my recording leave my computer?**
-Not with Clipy Local or `--local`: the video, screenshots and transcript stay on your machine unless you
-configure a model or transcription provider. See [Where your data goes](#where-your-data-goes) and
-[hosted vs. local](docs/hosted-vs-local.md).
-
-## Contribute
-
-<p align="center">
-	<a href="https://chromewebstore.google.com/detail/clipy-screen-recorder-for/kpoeghpnpjdaglohmnemgkljahinendl"><img src=".github/assets/add-to-chrome.svg" width="400" alt="Add Clipy to Chrome, free to start"></a>
-</p>
-
-<p align="center">
-	<b>Before you pick an issue, install the Chrome extension.</b><br>
-	Record a few things with it and share a link. Ten minutes of using Clipy is the fastest way to understand what you are about to change.
-</p>
-
-Clipy grows with the people who use it. Every issue and pull request gets a
-first response within a working day. [CONTRIBUTING.md](CONTRIBUTING.md) gets you
-from clone to a passing test run in about five minutes.
-
-```bash
-pnpm install
-pnpm test
-```
-
-Where help makes the biggest difference right now:
-
-| Area | Good for | Start here |
-|---|---|---|
-| Clipy Local on Linux (Tauri, Rust, ffmpeg x11grab) | Rust and desktop developers | [`platform: Linux`](https://github.com/clipy-recorder/clipy/issues?q=is%3Aissue+is%3Aopen+label%3A%22platform%3A+Linux%22) |
-| The agent bridge on Windows (named pipes) | Rust developers on Windows | [`platform: Windows`](https://github.com/clipy-recorder/clipy/issues?q=is%3Aissue+is%3Aopen+label%3A%22platform%3A+Windows%22) |
-| Moment rules: what deserves a screenshot | TypeScript, video and UX tinkerers | [`area: packages`](https://github.com/clipy-recorder/clipy/issues?q=is%3Aissue+is%3Aopen+label%3A%22area%3A+packages%22) |
-| Claude Code plugins and skills | Anyone who uses an AI agent daily | [`area: plugins`](https://github.com/clipy-recorder/clipy/issues?q=is%3Aissue+is%3Aopen+label%3A%22area%3A+plugins%22) |
-| Docs, examples and translations | First-time contributors | [`good first issue`](https://github.com/clipy-recorder/clipy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
-
-Every merged pull request is credited in the release notes, and your first
-one earns you a Clipy Open-Source Contributor certificate you can add to
-LinkedIn. See [everyone who has shipped code](https://clipy.online/contributors).
-Show what your agent watched, or ask anything, in
-[Discussions](https://github.com/clipy-recorder/clipy/discussions). Feedback
-on one of the apps rather than the code here? Use the
-[app report form](https://github.com/clipy-recorder/clipy/issues/new?template=app_bug_report.yml).
-Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
-
-<a href="https://github.com/clipy-recorder/clipy/graphs/contributors"><img src="https://contrib.rocks/image?repo=clipy-recorder/clipy" alt="Contributors to clipy-recorder/clipy"></a>
-
-## License
-
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-
-The speech models are downloaded separately, only when you ask for them, and
-keep their own licenses: "english-fast" is NVIDIA Parakeet TDT-CTC 110M
-(CC-BY-4.0) and "multilingual" is OpenAI Whisper base (MIT), both as ONNX
-exports from the sherpa-onnx project (Apache-2.0). The sherpa-onnx engine is
-downloaded the same way, the first time on-device transcription needs it.
+这是独立维护的中文本地版。桌面端沿用 [Apache 2.0](LICENSE) 和 [版权声明](NOTICE)，CLI 保留 [MIT](cli/LICENSE) 和 [Apache 2.0](cli/LICENSE-APACHE) 许可。2026 年 12 月加入本机录制、方舟双通道、轻量存储及单仓库构建和维护流程。社区版原始文档见 [桌面端仓库](https://github.com/clipy-recorder/clipy) 和 [CLI 仓库](https://github.com/clipy-recorder/clipy-cli)。

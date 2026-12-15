@@ -1,4 +1,6 @@
-# Contributing to Clipy
+# Contributing to Clipy Local
+
+Build, test and commit the app, CLI and Skill from this checkout. Follow the [local build and upstream sync guide](README.md) first. Use a GitHub noreply address and install the local publication checks. Never include recordings, traces, credentials or signing files. The following notes describe the community project and its contributor process. The upstream monorepo generator is available as `pnpm run sync:packages`. Use `npm run sync` here to preview community updates.
 
 Thanks for helping. This repository holds the packages that turn a screen recording into an AREC
 file on your own machine, and the Clipy desktop app built from them.
@@ -64,7 +66,7 @@ examples in `plugins/` are always welcome without one.
 | `packages/config` | Provider and transcription settings | TypeScript, Vitest |
 | `packages/capture` | Screen capture with ffmpeg | TypeScript, Vitest |
 | `packages/transcribe` | Speech to timestamped segments | TypeScript, Vitest |
-| `plugins/` | Claude Code plugins and skills: `/watch`, `/record` and the Record with Clipy button | Markdown skills, TypeScript |
+| `plugins/` | Clipy Local skills for `/watch` and `/record` | Markdown skills, TypeScript |
 | `desktop/` | The Clipy desktop app | Tauri 2 (Rust) and React |
 
 The packages form one pnpm workspace at the root. `desktop/` is its own pnpm
@@ -182,34 +184,7 @@ lists every step per OS.
 
 ## Plugins
 
-Node.js 20.19 or newer and pnpm, same as the packages above, plus a copy of
-[Claude Code](https://claude.com/claude-code) 2.1.328 or newer to try a
-plugin locally.
-
-Load a plugin straight from your clone, with no publishing step:
-
-```bash
-claude --plugin-dir plugins/watch      # or plugins/record, plugins/clipy-record
-```
-
-Run the plugin checks: the shared test that every `npx @clipy/cli` pin in
-`plugins/` is the same exact version (`scripts/plugin-pins.test.mjs`), plus
-any tests a plugin ships of its own, such as `clipy-record`'s
-[hooks/register.test.tsx](plugins/clipy-record/hooks/register.test.tsx):
-
-```bash
-pnpm test:plugins
-claude plugin test plugins/clipy-record
-```
-
-When a new `@clipy/cli` is released, bump every `npx @clipy/cli@<version>`
-pin across `plugins/` together, then rerun `pnpm test:plugins` to confirm
-they all still match — a skill pinned to an older CLI than the Record button
-would behave differently in the same session.
-
-Bump the `version` field in a plugin's `.claude-plugin/plugin.json` whenever
-that pull request changes the plugin's behaviour, its documented usage, or
-its CLI pin. A wording-only README fix does not need a version bump.
+本地版使用 `plugins/watch` 和 `plugins/record` 两个 Skill。运行前用 `clipy doctor --json` 检查本地版和方舟 Agent Plan。编辑 watch 后，运行 `node scripts/gen-gemini-watch.mjs` 更新相应命令。运行 `pnpm test:plugins` 验证入口与本地使用约束。
 
 ## Pull requests
 
