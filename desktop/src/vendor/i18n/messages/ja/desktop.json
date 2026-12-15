@@ -331,6 +331,9 @@
       "screenshots": "スクリーンショット",
       "clipboard": "クリップボード",
       "shortcuts": "ショートカット",
+      "library": "ローカルライブラリ",
+      "audio": "オーディオ",
+      "files": "ファイルと権限",
       "recordingsOnDevice": "この {device} の録画",
       "clipy": "Clipy",
       "language": "言語"

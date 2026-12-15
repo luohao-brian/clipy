@@ -457,6 +457,9 @@
       "screenshots": "Screenshots",
       "clipboard": "Clipboard",
       "shortcuts": "Shortcuts",
+      "library": "Local library",
+      "audio": "Audio",
+      "files": "Files and permissions",
       "recordingsOnDevice": "Recordings on this {device}",
       "clipy": "Clipy",
       "language": "Language"

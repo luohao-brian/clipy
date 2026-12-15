@@ -14,7 +14,6 @@ export function CameraLookRows({ look, onChange }: { look: CameraLookDto; onChan
       <SettingRow
         icon="smile"
         title={t("touchUp.title")}
-        subtitle={t("touchUp.subtitle")}
         trailing={
           <Switch
             checked={look.touchUpEnabled}
@@ -40,7 +39,6 @@ export function CameraLookRows({ look, onChange }: { look: CameraLookDto; onChan
       <SettingRow
         icon="bulb"
         title={t("autoLighting.title")}
-        subtitle={t("autoLighting.subtitle")}
         trailing={
           <Switch
             checked={look.autoLighting}

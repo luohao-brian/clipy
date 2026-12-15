@@ -1,3 +1,4 @@
+import { FramePreview } from "../components/FramePreview";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -263,6 +264,7 @@ export default function Viewer() {
   }, [currentMatchIndex, searchMatches, handleUserScrollIntent, scrollLineIntoView]);
 
   const seek = (ms: number) => {
+    if (recording?.lightweight) { setPosition(ms); return; }
     const video = videoRef.current;
     if (!video) return;
     video.currentTime = ms / 1000;
@@ -294,6 +296,12 @@ export default function Viewer() {
         return;
       }
 
+      if (recording.lightweight && (command.type === "seekMoment" || command.type === "seekRelative")) {
+        e.preventDefault();
+        const direction = command.type === "seekMoment" ? command.direction : command.deltaMs < 0 ? -1 : 1;
+        setPosition(ms => findAdjacentMomentMs(momentTimestamps, ms, direction, 0) ?? ms);
+        return;
+      }
       const video = videoRef.current;
       if (!video) return;
 
@@ -456,8 +464,8 @@ export default function Viewer() {
   }
 
   const shortcutRows = [
-    { label: t("shortcuts.playPause"), keys: [t("shortcuts.keys.space")] },
-    { label: t("shortcuts.skip5s"), keys: ["←", "→"] },
+    ...(recording.lightweight ? [] : [{ label: t("shortcuts.playPause"), keys: [t("shortcuts.keys.space")] },
+    { label: t("shortcuts.skip5s"), keys: ["←", "→"] }]),
     { label: t("shortcuts.moments"), keys: ["[", "]"] },
     { label: t("shortcuts.seekFocused"), keys: [t("shortcuts.keys.enter")] },
     { label: t("shortcuts.toggleHelp"), keys: ["?"] },
@@ -544,24 +552,26 @@ export default function Viewer() {
             {recording.stage === "failed" ? t("processingFailed") : t("preparing")}
           </span>
         )}
-        <UploadToClipy
+        {recording.lightweight && <span className="text-xs font-semibold text-sheet-link">轻量模式</span>}
+        {recording.storageWarning && <span className="text-xs text-status-warn">{recording.storageWarning}</span>}
+        {recording.videoPath && <UploadToClipy
           id={recording.id}
           cloud={recording.cloud}
           uploading={recording.uploading}
           sealed={recording.sealed}
           videoBytes={recording.videoBytes}
-        />
+        />}
         <button type="button" onClick={() => void copyPath()} className="rounded-full bg-row px-4 py-2 text-[13px] font-semibold hover:bg-row-hover">
           {copied ? t("copied") : t("copyArecPath")}
         </button>
-        <button
+        {recording.videoPath && <button
           type="button"
           onClick={() => void saveVideo()}
           disabled={saveState === "saving"}
           className="rounded-full bg-row px-4 py-2 text-[13px] font-semibold hover:bg-row-hover disabled:opacity-50"
         >
           {saveState === "saving" ? t("saving") : saveState === "saved" ? t("saved") : saveState === "failed" ? t("saveFailed") : t("saveVideo")}
-        </button>
+        </button>}
         <button
           type="button"
           onClick={() => void revealArec()}
@@ -658,14 +668,16 @@ export default function Viewer() {
 
       <div className="flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-1 flex-col bg-[#0a0d16] p-6">
-          <video
+          {recording.lightweight ? (
+            <FramePreview frames={recording.frames} position={position} seek={seek} />
+          ) : !recording.videoPath ? <p className="m-auto text-white/70">找不到原始视频</p> : <video
             ref={videoRef}
             src={videoSrc}
             controls
             playsInline
             onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime * 1000)}
             className="h-full w-full rounded-xl bg-black object-contain"
-          />
+          />}
         </section>
 
         <aside

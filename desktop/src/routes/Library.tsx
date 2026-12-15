@@ -1,3 +1,4 @@
+import { FramePreview, nearestFrame } from "../components/FramePreview";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-shell";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -580,7 +581,7 @@ function useRecording(row: LocalLibraryRowDto): { recording: LocalRecordingDto |
     return () => {
       active = false;
     };
-  }, [row.id, row.stage, row.updatedAtMs, row.momentCount]);
+  }, [row.id, row.stage, row.updatedAtMs, row.momentCount, row.videoPath, row.lightweight]);
   return { recording, missing };
 }
 
@@ -620,11 +621,13 @@ function RecordingDetail({ row, onChanged }: { row: LocalLibraryRowDto; onChange
     if (position >= frame.timestampMs) activeMoment = index;
   });
 
+  if (row.lightweight) activeMoment = nearestFrame(frames, position);
   const heading = row.title ?? t("untitled", { date: format.dateTime(new Date(row.updatedAtMs), { dateStyle: "medium", timeStyle: "short" }) });
   const done = status === "ready" || status === "failed";
   const revealLabel = byPlatform({ mac: t("actions.showInFinder"), windows: t("actions.showInExplorer"), linux: t("actions.showInFolder") });
 
   const seek = (ms: number) => {
+    if (row.lightweight) { setPosition(ms); return; }
     const video = videoRef.current;
     if (!video) return;
     video.currentTime = ms / 1000;
@@ -695,6 +698,8 @@ function RecordingDetail({ row, onChanged }: { row: LocalLibraryRowDto; onChange
           <h2 className="truncate text-[22px] font-semibold leading-tight tracking-[-0.01em]">{heading}</h2>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-secondary">
             <StatusPill status={status} />
+            {row.lightweight && <span className="font-semibold text-sheet-link">轻量模式</span>}
+            {row.storageWarning && <span className="text-status-warn">{row.storageWarning}</span>}
             {row.durationMs > 0 && <Fact icon="video">{clock(row.durationMs)}</Fact>}
             <Fact icon="library">{formatLocalRecordingBytes(row.bytes)}</Fact>
             {frames.length > 0 && <Fact icon="photo">{t("moments", { count: frames.length })}</Fact>}
@@ -711,9 +716,9 @@ function RecordingDetail({ row, onChanged }: { row: LocalLibraryRowDto; onChange
             {copied === "path" ? t("actions.copied") : t("actions.copyArecPath")}
           </ActionButton>
         )}
-        <ActionButton icon="video" onClick={() => void save("video")} disabled={busy !== null || !row.videoPath || !row.sealed}>
+        {!row.lightweight && <ActionButton icon="video" onClick={() => void save("video")} disabled={busy !== null || !row.videoPath || !row.sealed}>
           {busy === "video" ? t("actions.saving") : t("actions.saveVideo")}
-        </ActionButton>
+        </ActionButton>}
         <ActionButton icon="paste" onClick={() => void save("zip")} disabled={busy !== null || !done || !row.sealed}>
           {busy === "zip" ? t("actions.exporting") : t("actions.exportZip")}
         </ActionButton>
@@ -771,7 +776,9 @@ function RecordingDetail({ row, onChanged }: { row: LocalLibraryRowDto; onChange
 
       {/* Player with the key moments fused underneath, like the watch page */}
       <div className="mt-5 overflow-hidden rounded-2xl bg-[#0a0d16] shadow-pop">
-        {missing || !row.videoPath ? (
+        {row.lightweight && !missing ? (
+          <FramePreview frames={frames} position={position} seek={seek} compact />
+        ) : missing || !row.videoPath ? (
           <div className="flex aspect-video items-center justify-center px-10 text-center text-[14px] text-white/70">
             {t("player.missing", { device: deviceName })}
           </div>
@@ -867,10 +874,10 @@ function RecordingDetail({ row, onChanged }: { row: LocalLibraryRowDto; onChange
               </button>
             )}
           </InfoCard>
-          <InfoCard icon="external" title={t("sendTo.title")}>
+          {!LOCAL_EDITION && <InfoCard icon="external" title={t("sendTo.title")}>
             <p>{t("sendTo.body")}</p>
             <p className="mt-2">{t("sendTo.zip")}</p>
-          </InfoCard>
+          </InfoCard>}
         </aside>
       </div>
 

@@ -372,11 +372,6 @@ export function ShortcutsEditor({
             </Row>
           );
         })}
-      {talk?.supported && (
-        <p className="px-5 pb-2 text-[12px] leading-snug text-ink-secondary">
-          {talk.platform !== "mac" ? t("talk.howToWindows") : t("talk.howTo")}
-        </p>
-      )}
       {/* Only when they apply: macOS's own use of Fn, and its dictation
           shortcut on a double Control press. */}
       {talk?.supported &&
@@ -388,10 +383,10 @@ export function ShortcutsEditor({
         <p className="px-5 pb-2 text-[12px] leading-snug text-ink-secondary">{tTalk("controlHint")}</p>
       )}
       {talk?.supported && talk.pauseMediaSupported && (
-        <div className={`flex items-center gap-3 px-5 py-2 ${talk.key === "off" && talk.dictateKey === "off" ? "opacity-50" : ""}`}>
+        <div className={`flex items-center gap-3 border-b border-subtle px-5 py-3 ${talk.key === "off" && talk.dictateKey === "off" ? "opacity-50" : ""}`}>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold leading-tight text-ink-text">{tTalk("pauseMedia.title")}</div>
-            <div className="text-[11px] leading-snug text-ink-secondary">{tTalk("pauseMedia.subtitle")}</div>
+            {talk.pauseMedia && <div className="mt-1 text-[12px] text-ink-secondary">{tTalk("pauseMedia.subtitle")}</div>}
           </div>
           <Switch
             checked={talk.pauseMedia}
@@ -402,10 +397,9 @@ export function ShortcutsEditor({
         </div>
       )}
       {talk?.supported && (
-        <div className={`flex items-center gap-3 px-5 py-2 ${talk.key === "off" && talk.dictateKey === "off" ? "opacity-50" : ""}`}>
+        <div className={`flex items-center gap-3 border-b border-subtle px-5 py-3 ${talk.key === "off" && talk.dictateKey === "off" ? "opacity-50" : ""}`}>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold leading-tight text-ink-text">{tTalk("sounds.title")}</div>
-            <div className="text-[11px] leading-snug text-ink-secondary">{tTalk("sounds.subtitle")}</div>
           </div>
           <Switch
             checked={talk.sounds}
@@ -459,10 +453,10 @@ function Row({
   warning?: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-3 px-5 py-2">
+    <div className="grid grid-cols-[minmax(100px,1fr)_minmax(0,1.7fr)] items-center gap-x-3 border-b border-subtle px-5 py-3">
       <div>
         <div className="text-[14px] font-semibold leading-tight text-ink-text">{label}</div>
-        <div id={`${id}-hint`} className="text-[11px] leading-snug text-ink-secondary">{hint}</div>
+        <div id={`${id}-hint`} className="sr-only">{hint}</div>
       </div>
       <div className="min-w-0">{children}</div>
       {warning && <div className="col-start-2 min-w-0 pt-1">{warning}</div>}

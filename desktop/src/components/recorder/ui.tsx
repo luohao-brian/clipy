@@ -298,16 +298,16 @@ export function SettingRow({
   const id = useId();
   const description = subtitle ? `${id}-help` : undefined;
   return (
-    <div role="group" aria-labelledby={id} className={`border-b border-subtle px-5 py-4 ${disabled ? "opacity-50" : ""}`}>
+    <div role="group" aria-labelledby={id} className={`setting-row border-b border-subtle px-5 py-4 ${disabled ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-3">
         {icon && (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-row text-ink-text">
+          <span className="setting-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-row text-ink-text">
             <Icon name={icon} size={22} />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <div id={id} className="text-[17px] font-semibold leading-tight text-ink-text">{title}</div>
-          {subtitle && <div id={description} className="mt-0.5 text-[13px] leading-snug text-ink-secondary">{subtitle}</div>}
+          <div id={id} className="setting-title text-[17px] font-semibold leading-tight text-ink-text">{title}</div>
+          {subtitle && <div id={description} className="setting-state mt-0.5 text-[13px] leading-snug text-ink-secondary">{subtitle}</div>}
         </div>
         {trailing && (
           <SettingDescription.Provider value={description}>
@@ -321,7 +321,7 @@ export function SettingRow({
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="px-5 pb-2 pt-5 text-[19px] font-bold text-ink-text">{children}</h2>;
+  return <h2 className="settings-heading px-5 pb-2 pt-5 text-[19px] font-bold text-ink-text">{children}</h2>;
 }
 
 /** Back arrow + title, shared by every sub-screen. */
@@ -633,7 +633,7 @@ export function InlineSelect<T extends string>({
   const label = selected?.label ?? items[0]?.label ?? "";
   const description = useContext(SettingDescription);
   return (
-    <span className="relative inline-flex max-w-[150px] rounded-lg hover:bg-row">
+    <span className="setting-choice relative inline-flex max-w-[150px] rounded-lg hover:bg-row">
       <select
         aria-label={ariaLabel}
         aria-describedby={description}

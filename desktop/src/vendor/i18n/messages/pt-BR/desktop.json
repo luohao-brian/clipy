@@ -331,6 +331,9 @@
       "screenshots": "Capturas de tela",
       "clipboard": "Área de transferência",
       "shortcuts": "Atalhos",
+      "library": "Biblioteca local",
+      "audio": "Áudio",
+      "files": "Arquivos e permissões",
       "recordingsOnDevice": "Gravações neste {device}",
       "clipy": "Clipy",
       "language": "Idioma"

@@ -17,7 +17,8 @@ export type StepId =
  * Which setup steps a platform shows, in order. Pure, so the tests can check
  * every platform from one place.
  *
- * The local edition has no account, so no sign-in step. Dictation is the
+ * The local edition has no account, so no sign-in step. On a local Mac,
+ * Accessibility is an opt-in action in the final checklist. Dictation is the
  * cloud edition only, where Talk and the dictionary are; on Windows it also
  * offers the recommended model's Download, to start it before the automatic
  * download that follows setup. The Transcription step is the cloud edition
@@ -45,7 +46,7 @@ export function onboardingSteps(platform: HostPlatform, localEdition: boolean): 
   switch (platform) {
     case "macos":
       return localEdition
-        ? ["welcome", "screen", "accessibility", "media", "recordings", "find", "done"]
+        ? ["welcome", "screen", "media", "recordings", "find", "done"]
         : ["welcome", "signin", "screen", "accessibility", "media", "recordings", "transcription", "dictation", "find", "done"];
     case "linux":
       return ["welcome", ...signIn, "session", "recordings", "find", "done"];

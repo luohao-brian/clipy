@@ -96,7 +96,7 @@ export function systemLocale(
 }
 
 export function resolveDesktopLocale(choice: LanguageChoice | null): Locale {
-  return choice && choice !== "system" ? choice : systemLocale();
+  return choice === "system" ? systemLocale() : choice ?? "zh-CN";
 }
 
 function writeChoice(choice: LanguageChoice) {
@@ -161,7 +161,7 @@ export function StaticDesktopIntl({
 
 export function DesktopIntl({ children }: { children: ReactNode }) {
   const [stored, setStored] = useState<LanguageChoice | null>(() => readLanguageChoice());
-  const choice: LanguageChoice = stored ?? "system";
+  const choice: LanguageChoice = stored ?? "zh-CN";
   const locale = resolveDesktopLocale(stored);
   const [loaded, setLoaded] = useState<{ locale: Locale; messages: DesktopMessages }>({
     locale: DEFAULT_LOCALE,

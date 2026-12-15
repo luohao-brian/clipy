@@ -139,7 +139,8 @@ describe("setup steps per platform", () => {
   });
 
   it("keeps the Mac and Windows steps", () => {
-    expect(onboardingSteps("macos", true)).toEqual(["welcome", "screen", "accessibility", "media", "recordings", "find", "done"]);
+    expect(onboardingSteps("macos", true)).toEqual(["welcome", "screen", "media", "recordings", "find", "done"]);
+    expect(onboardingSteps("macos", false)).toContain("accessibility");
     expect(onboardingSteps("windows", true)).toEqual(["welcome", "media", "recordings", "find", "done"]);
     expect(onboardingSteps("windows", false)).toEqual(["welcome", "signin", "media", "recordings", "dictation", "find", "done"]);
   });

@@ -509,6 +509,41 @@ body,
   overflow-x: hidden;
 }
 /* Inset the outline on full-width rows and tabs so a scrolling parent cannot clip it. */
+/* Keep the recorder popovers spacious. The settings window uses denser,
+   consistently aligned controls and reserves secondary lines for state. */
+.clipy-settings .setting-row {
+  padding-block: 12px;
+}
+.clipy-settings .setting-title {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.clipy-settings .setting-state {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.clipy-settings .setting-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.clipy-settings .setting-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.clipy-settings .settings-heading {
+  padding-block: 18px 2px;
+  color: var(--color-ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.clipy-settings .setting-choice {
+  max-width: min(32vw, 270px);
+}
+.clipy-settings summary:focus-visible {
+  outline: 2px solid var(--color-sheet-link);
+  outline-offset: 3px;
+}
 .clipy-settings :is(button, input, [role="group"][tabindex="-1"]):focus-visible {
   outline: 2px solid rgb(var(--rc-link));
   outline-offset: 2px;

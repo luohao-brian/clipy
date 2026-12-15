@@ -331,6 +331,9 @@
       "screenshots": "स्क्रीनशॉट",
       "clipboard": "क्लिपबोर्ड",
       "shortcuts": "शॉर्टकट",
+      "library": "स्थानीय लाइब्रेरी",
+      "audio": "ऑडियो",
+      "files": "फ़ाइलें और अनुमतियाँ",
       "recordingsOnDevice": "इस {device} पर रिकॉर्डिंग",
       "clipy": "Clipy",
       "language": "भाषा"

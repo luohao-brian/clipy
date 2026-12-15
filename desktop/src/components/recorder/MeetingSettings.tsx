@@ -2,24 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import {
   getMeetingSettings,
-  onMeetingVoicesProgress,
   setMeetingSettings,
   type MeetingSettingsDto,
 } from "../../lib/bridge";
-import { SectionTitle, SettingRow, Switch } from "./ui";
+import { SettingRow, Switch } from "./ui";
 
-/**
- * Settings → Transcription → Meeting notes. On: a recording that captures
- * the computer's audio keeps your microphone and the call as separate
- * tracks, and after it Clipy writes who said what and the notes. Turning it
- * on downloads the voice models (47 MB) once. The notes come from the model
- * chosen in Settings → Model, so the rows below say which one and what is
- * missing.
- */
+/** The chosen Ark backend transcribes the microphone and system audio as separate tracks. */
 export function MeetingSettings() {
   const t = useTranslations("desktop.settings.meetings");
   const [settings, setSettings] = useState<MeetingSettingsDto | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -31,13 +22,6 @@ export function MeetingSettings() {
 
   useEffect(() => {
     refresh();
-    const unlisten = onMeetingVoicesProgress((event) => {
-      setProgress(event.state === "downloading" ? event.fraction : null);
-      if (event.state !== "downloading") refresh();
-    });
-    return () => {
-      void unlisten.then((fn) => fn());
-    };
   }, [refresh]);
 
   if (!settings?.supported) return null;
@@ -54,23 +38,10 @@ export function MeetingSettings() {
     }
   };
 
-  const voices = settings.voices;
-  const voicesLine = !voices
-    ? null
-    : voices.installed
-      ? t("voicesReady")
-      : voices.downloading || progress !== null
-        ? t("voicesDownloading", { percent: Math.round((progress ?? 0) * 100) })
-        : voices.error
-          ? t("voicesFailed")
-          : t("voicesMissing", { size: `${Math.round(voices.sizeBytes / 1_000_000)} MB` });
-
   return (
     <>
-      <SectionTitle>{t("title")}</SectionTitle>
       <SettingRow
         title={t("enable.title")}
-        subtitle={t("enable.subtitle")}
         trailing={
           <Switch
             checked={settings.enabled}
@@ -82,7 +53,6 @@ export function MeetingSettings() {
       />
       <SettingRow
         title={t("offer.title")}
-        subtitle={t("offer.subtitle")}
         disabled={!settings.enabled}
         trailing={
           <Switch
@@ -94,17 +64,10 @@ export function MeetingSettings() {
           />
         }
       />
-      {settings.enabled && (
-        <ul className="space-y-1 border-b border-subtle px-5 py-3 text-[12px] leading-snug text-ink-secondary">
-          <li>
-            {settings.transcriptionModel
-              ? t("transcriber", { model: settings.transcriptionModel })
-              : t("noTranscriber")}
-          </li>
-          {voicesLine && <li>{voicesLine}</li>}
-          <li>{settings.notesWriter ? t("writer", { writer: settings.notesWriter }) : settings.notesWriterProblem}</li>
-          <li>{t("systemAudio")}</li>
-        </ul>
+      {settings.enabled && (!settings.transcriptionModel || !settings.notesWriter) && (
+        <p role="status" className="px-5 py-2 text-[12px] text-flash-600">
+          {!settings.transcriptionModel ? t("noTranscriber") : settings.notesWriterProblem}
+        </p>
       )}
       {error && <p className="px-5 py-2 text-[12px] text-flash-600">{error}</p>}
     </>

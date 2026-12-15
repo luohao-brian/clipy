@@ -241,7 +241,114 @@
       "pitch": "想要任何人都能观看的分享链接、无需管理密钥的 AI 和团队工作区？那是完整版 {fullApp} 应用，需要单独下载。",
       "button": "获取 {fullApp}"
     },
-    "empty": "还没有本地录制"
+    "empty": "还没有本地录制",
+    "size": {
+      "kb": "{size} KB",
+      "mb": "{size} MB",
+      "gb": "{size} GB"
+    },
+    "datedExpiry": "{date} · {expiry}",
+    "retention": "本地录制内容及其 AREC 上下文会保存在{device}上 {app} 的文件夹中，如果不保留，将在{days, plural, one {# 天} other {# 天}}后自动清除。",
+    "openRecordingsFolder": "打开录制文件夹",
+    "showInFolder": "在文件夹中显示",
+    "rename": "重命名",
+    "renameLabel": "录制标题",
+    "renamePlaceholder": "为这段录制命名",
+    "save": "保存",
+    "windowsAudio": "视频将保留在这台 PC 上。音频将发送到 Clipy 进行语音转写，除非你在这台 PC 上使用语音模型进行语音转写。",
+    "filter": {
+      "label": "显示",
+      "all": "全部",
+      "kept": "已保留",
+      "attention": "需要关注",
+      "empty": "没有符合此筛选条件的录制"
+    },
+    "sort": {
+      "label": "排序方式",
+      "newest": "最新",
+      "oldest": "最早",
+      "largest": "最大"
+    },
+    "preferences": {
+      "sections": {
+        "aiAndTranscription": "AI 与语音转写",
+        "about": "关于"
+      },
+      "loading": "正在加载设置…",
+      "save": "保存",
+      "saving": "正在保存…",
+      "megabytes": "{mb} MB",
+      "providers": {
+        "none": "仅规则",
+        "custom": "自定义 URL"
+      },
+      "key": {
+        "saved": "已保存 {label}",
+        "replace": "替换",
+        "replaceLabel": "替换 {label}",
+        "optional": "{label}（可选）",
+        "keep": "保留已保存的密钥",
+        "keepLabel": "保留已保存的密钥（{label}）",
+        "removeHint": "留空并保存即可移除。"
+      },
+      "model": {
+        "title": "片段选择",
+        "saveLabel": "{action}片段选择",
+        "subtitle": "规则可从你的点击、Flare 和绘图中挑选片段；模型还可根据你边录边说时指出的内容挑选片段。",
+        "apiKey": "API 密钥",
+        "modelLabel": "模型",
+        "modelPlaceholder": "模型名称",
+        "modelDefaultPlaceholder": "模型（默认 {model}）",
+        "baseUrlLabel": "Base URL",
+        "baseUrlPlaceholder": "Base URL，例如 http://127.0.0.1:8080/v1",
+        "baseUrlDefaultPlaceholder": "Base URL（默认 {url}）",
+        "savedRulesOnly": "已保存。片段仅来自规则。",
+        "savedProvider": "已保存。{provider} 将从下一次录制中识别边录边说提示。"
+      },
+      "transcription": {
+        "title": "语音转写",
+        "saveLabel": "{action}语音转写",
+        "macSubtitle": "录制时在本机通过 Apple Speech 转写。音频不会离开这台 Mac。",
+        "windowsSubtitle": "已下载模型在{device}上转写。若填入供应商密钥，音频将发送至该供应商处理。",
+        "macKeySubtitle": "录制时通过 Apple Speech 在本机转写，音频保留在本机。若填入供应商密钥，音频将发送至该供应商处理。",
+        "apple": "在本机（Apple Speech）",
+        "englishFast": "英语快速版（下载，约 104 MB）",
+        "multilingual": "所有语言（下载，约 161 MB）",
+        "withKey": "{provider}（使用你的密钥）",
+        "providerApiKey": "{provider} API 密钥",
+        "modelLabel": "转写模型",
+        "modelPlaceholder": "模型（可选，默认使用供应商配置）",
+        "saved": "已保存。下次录制时生效。"
+      },
+      "download": {
+        "models": {
+          "english-fast": "英语快速版（Parakeet TDT-CTC 110M）",
+          "multilingual": "所有语言（Whisper 基础版）"
+        },
+        "remove": "移除（{size}）",
+        "removeLabel": "移除 {label}（{size}）",
+        "removing": "正在移除…",
+        "installed": "已下载。在{device}上完成转写。",
+        "verifying": "正在检查下载文件…",
+        "downloading": "正在下载 {total} 中的 {received}",
+        "notDownloaded": "尚未下载（{size}）。",
+        "button": "下载",
+        "buttonLabel": "下载 {label}",
+        "started": "正在下载 {label}",
+        "milestone": "正在下载 {label}，{percent, number, percent}",
+        "cancel": "取消",
+        "cancelLabel": "取消 {label} 下载",
+        "cancelling": "正在取消…"
+      },
+      "privacyNoticeMac": "未配置模型提供商且使用 Apple Speech 时，不会有任何数据离开此{device}。模型提供商会接收转写文本、点击标签，以及有限的鼠标和键盘事件样本。使用转写快捷键会将音频发送至该提供商。",
+      "privacyNoticeWindows": "未配置模型提供商且使用已下载的转写模型时，不会有任何数据离开此{device}。模型提供商会接收转写文本、点击标签，以及有限的鼠标和键盘事件样本。使用转写快捷键会将音频发送至该提供商。",
+      "about": {
+        "versionHint": "版本 {version} · 源码与配置说明",
+        "sourceHint": "源码与配置说明",
+        "releases": "发布记录",
+        "releasesHint": "Clipy Local 的新版本"
+      }
+    }
   },
   "whatsNewCard": {
     "updatedTo": "已更新到 {version}",
@@ -259,11 +366,12 @@
       "video": "视频和音频",
       "preferences": "偏好设置",
       "shortcuts": "快捷键",
-      "advanced": "高级"
+      "advanced": "高级",
+      "transcription": "模型与转写"
     },
     "clipboardSubtitle": {
       "off": "粘贴你之前复制过的任何内容。只保存在这台 {device} 上。",
-      "registered": "用 {hotkey} 粘贴你之前复制过的任何内容。只保存在这台 {device} 上。",
+      "registered": "{hotkey} · 仅保存在本机",
       "unavailable": "{hotkey} 不可用，因此不会保存任何内容。请在“快捷键”中选择其他按键。",
       "noKey": "需要一个快捷键才能打开。请在“快捷键”中为“剪贴板”设置一个。"
     },
@@ -319,7 +427,7 @@
     "refreshing": "正在刷新…",
     "refreshDevices": "刷新设备",
     "setup": {
-      "title": "摄像头和麦克风设置",
+      "title": "设备权限",
       "subtitle": "检查 Clipy 的 {os} 权限",
       "open": "打开设置向导"
     },
@@ -331,15 +439,19 @@
       "screenshots": "截图",
       "clipboard": "剪贴板",
       "shortcuts": "快捷键",
-      "recordingsOnDevice": "这台 {device} 上的录制",
+      "recordingsOnDevice": "本地录制",
+      "library": "本地资料库",
+      "audio": "音频",
+      "files": "文件与权限",
       "clipy": "Clipy",
       "language": "语言"
     },
     "launchAtLogin": {
       "title": "登录时启动",
-      "approval": "请在“系统设置 → 通用 → 登录项”中允许 Clipy 以完成设置。",
+      "approval": "请在系统设置的登录项中允许 Clipy。",
       "unavailable": "请将 Clipy 移到“应用程序”文件夹以使用登录时启动。",
-      "subtitle": "让 Clipy 随时在菜单栏待命"
+      "subtitle": "让 Clipy 随时在菜单栏待命",
+      "subtitleLinux": "让 Clipy 常驻系统托盘"
     },
     "showInDock": {
       "title": "在程序坞中显示",
@@ -347,21 +459,21 @@
     },
     "recordingControls": {
       "title": "录制控制栏",
-      "subtitle": "捕获区域旁的浮动控制栏。关闭后将隐身录制，可用快捷键或在这里停止。"
+      "subtitle": "可用快捷键停止录制。"
     },
     "annotate": {
-      "title": "复制前先标注",
+      "title": "截图复制前标注",
       "subtitle": "在编辑器中打开每张截图，添加箭头、方框、文字或遮挡。关闭时截图会立即复制。"
     },
     "clipboardHistory": "剪贴板历史",
     "clipboardClash": "{app} 也使用 {hotkey} 打开，可能会抢先响应这个按键。请卸载 {app}，或在“快捷键”中为“剪贴板”选择其他按键。",
     "shortcutsHint": "点击输入框，然后按下按键。",
-    "localInfo": "本地录制及其 AREC 上下文保存在这台 {device} 的 Clipy 文件夹中，未保留的内容 {days} 天后清除。云端录制只在上传完成前保留本地副本。",
-    "localEditionInfo": "本地录制及其 AREC 上下文保存在这台 {device} 的 Clipy 文件夹中。除非选择保留，否则会在 {days} 天后删除。",
-    "localEditionInfoNever": "本地录制及其 AREC 上下文保存在这台 {device} 的 Clipy 文件夹中，不会自动清除。",
-    "localInfoNever": "本地录制及其 AREC 上下文保存在这台 {device} 的 Clipy 文件夹中，不会自动清除。云端录制只在上传完成前保留本地副本。",
+    "localInfo": "录屏和 AREC 上下文保存在此 {device} 的录制文件夹中，未保留的内容 {days} 天后清除。云端录制只在上传完成前保留本地副本。",
+    "localEditionInfo": "录屏和 AREC 上下文保存在此 {device} 的录制文件夹中。除非选择保留，否则会在 {days} 天后删除。",
+    "localEditionInfoNever": "录屏和 AREC 上下文保存在此 {device} 的录制文件夹中，不会自动清除。",
+    "localInfoNever": "录屏和 AREC 上下文保存在此 {device} 的录制文件夹中，不会自动清除。云端录制只在上传完成前保留本地副本。",
     "retention": {
-      "title": "本地录制保留时间",
+      "title": "资料保留时间",
       "subtitle": "超过期限且未保留的录制会移到废纸篓。",
       "days": "{days} 天",
       "never": "永不删除"
@@ -392,27 +504,225 @@
     "advanced": {
       "intro": "用于展示 Clipy 本身的问题，例如客服请你这样做时。更改从下一次录制开始生效。",
       "mode": {
-        "title": "高级模式",
-        "subtitle": "启用下面的选项。关闭时，录制内容中绝不会出现 Clipy 自己的窗口。"
+        "title": "录制 Clipy 界面",
+        "subtitle": "仅在录制全屏或区域时生效。"
       },
       "controls": {
-        "title": "在录制中显示 Clipy 的控件",
+        "title": "录制控制栏和提示",
         "subtitle": "录制工具栏、提示和摄像头工具栏会出现在录制内容中。",
         "linux": "Linux 会录制屏幕上的所有窗口，因此 Clipy 的控件已经出现在你的录制中。"
       },
       "clipboard": {
-        "title": "在录制中显示剪贴板选择器",
-        "subtitle": "选择器和你复制的内容会出现在录制中。分享前请先检查录制内容。",
+        "title": "录制剪贴板选择器",
+        "subtitle": "剪贴板内容可能出现在画面中。",
         "linux": "录制期间可以打开选择器，它和你复制的内容会出现在录制中。分享前请先检查录制内容。"
       },
       "overlay": {
-        "title": "在录制中显示调试面板",
+        "title": "录制调试面板",
         "subtitle": "在录制区域的上角显示一个小面板，实时显示帧率、音频、上传和内存等录制数据，面板也会一同录入。"
       },
       "footer": {
         "mac": "只录制单个窗口时不会显示它们。请改为录制屏幕或区域。",
         "other": "开启这些选项录制的内容会注明画面中有 Clipy 的窗口。"
       }
+    },
+    "transcriptionTab": {
+      "modelTitle": "此{device}上的模型",
+      "wordsTitle": "词汇与拼写"
+    },
+    "dismissError": "关闭",
+    "updateCheck": {
+      "checking": "正在检查更新…",
+      "upToDate": "已为最新版本（{version}）。",
+      "available": "新版本 {version} 已准备好安装。",
+      "install": "安装并重启",
+      "installing": "正在安装…",
+      "failed": "无法检查更新，请稍后重试。"
+    },
+    "window": {
+      "loading": "正在加载你的设置…",
+      "unavailable": "从菜单栏打开 Clipy 以在此处加载设置。",
+      "openClipy": "打开 Clipy"
+    },
+    "localInfoWindows": "本地 AI 会将视频保留在此电脑上。音频将发送至 Clipy 进行语音转写，除非你在设置 > 语音转写中选择了语音模型。",
+    "talk": {
+      "controlHint": "如果 macOS 听写设置为“连按两下 Control 键”，请在系统设置 > 键盘 > 听写中关闭该选项。",
+      "fnClash": "macOS 也会使用 Fn 键，因此可能会优先弹出表情选择器或听写功能。请打开系统设置 > 键盘，将“按 🌐 键以”设置为“无”，或在快捷键中选择其他边录边说话键。",
+      "pauseMedia": {
+        "title": "说话时暂停媒体播放",
+        "subtitle": "首次控制播放时，macOS 可能请求授权。"
+      },
+      "sounds": {
+        "title": "语音提示音",
+        "subtitle": "Clipy 开始聆听时播放短促提示音，您松开按键时播放另一个提示音，当某一段录音被丢弃时播放不同的提示音。"
+      }
+    },
+    "transcription": {
+      "title": "语音转写",
+      "intro": "Clipy 会自动下载推荐的开源模型，你也可以选择其他模型或改用 Apple 内置的语音识别。两种方式下你的音频都不会离开这台 Mac。",
+      "introCloud": "上方选择云端时，标记为“备用”的模型会在云端无法连接时自动进行语音转写。",
+      "recommended": "推荐",
+      "recommendedMultilingual": "多语言推荐",
+      "inUse": "使用中",
+      "fallback": "备用",
+      "otherModels": "其他模型",
+      "scope": {
+        "english": "仅英语",
+        "languages25": "25 种语言",
+        "languages40": "约 40 种语言，包含印地语",
+        "languages99": "约 99 种语言"
+      },
+      "apple": {
+        "subtitle": "你的 Mac 支持的语言。无需下载，录屏时即可实时转写。"
+      },
+      "engine": {
+        "title": "{device} 上的模型",
+        "apple": "Apple（内置）",
+        "appleHint": "录屏时实时转写。",
+        "modelHint": "每段录制停止后立即转写。",
+        "builtInWindows": "Clipy（在线）",
+        "builtInWindowsHint": "Clipy 会在每段录制停止后进行转写。"
+      },
+      "model": {
+        "size": "下载大小 {size}",
+        "installed": "已下载，占用 {size}",
+        "downloading": "正在下载，{percent}%",
+        "download": "下载",
+        "cancel": "取消",
+        "needsDictionary": "已下载。添加其词典助手（{size}），让它能识别你的专业词汇。",
+        "addDictionary": "添加",
+        "use": "使用",
+        "remove": "移除",
+        "confirmRemove": "是，移除",
+        "keep": "保留",
+        "delete": "删除"
+      },
+      "fillers": {
+        "title": "去除填充词",
+        "subtitle": "自动移除英语本地转写文本以及边录边说功能中“嗯”“呃”之类的填充词。其他语言的转写内容保持原样。默认开启，如需完整保留口语用词可关闭该选项。"
+      },
+      "style": {
+        "title": "听写风格",
+        "subtitleDefault": "默认模式会原样粘贴你说的内容。其他风格会在粘贴前将整理好的文字（文本而非音频）发送至 Clipy，通过 Google Gemini 调整语气。",
+        "subtitleStyled": "{style}：粘贴前会将整理好的文字（文本而非音频）发送至 Clipy，通过 Google Gemini 调整语气。如果处理耗时稍长，将直接粘贴识别到的原文。",
+        "signIn": "登录 Clipy 即可使用不同听写风格。未登录时，听写内容将原样粘贴。",
+        "modes": {
+          "default": "默认",
+          "formal": "正式",
+          "casual": "随意",
+          "very_casual": "非常口语化",
+          "excited": "热情"
+        }
+      },
+      "language": {
+        "title": "听写语言",
+        "subtitleAuto": "跟随当前系统语言：{language}。如果你使用其他语言听写，可在此单独选择。",
+        "subtitleAutoUnknown": "跟随当前系统语言。如果你使用其他语言听写，可在此单独选择。",
+        "subtitleEnglish": "Clipy 云端转写仅支持英语识别，可最大程度保证人名和专业术语的识别准确率。",
+        "subtitleMixed": "用于在句子中间切换印地语和英语。人名和术语的准确度可能不如单一语言。",
+        "subtitleOne": "Clipy 云将监听 {language}。",
+        "auto": "自动（{language}）",
+        "autoUnknown": "自动",
+        "english": "英语",
+        "hindiEnglish": "印地语 + 英语（混合）"
+      },
+      "dictionary": {
+        "title": "词典",
+        "empty": "添加人名、产品和行业术语，让本地语音转写能正确拼写。",
+        "count": "在本地语音转写中按你的方式拼写 {count, plural, one {# 个词} other {# 个词}}。",
+        "edit": "编辑",
+        "hide": "完成",
+        "intro": "Apple 的语音识别会在你说话时优先识别这些词，无论使用哪种引擎，每一份本地语音转写都会严格按照你输入的拼写方式呈现。登录后，该列表会保存在你的 Clipy 账户中，同步到你的其他电脑以及 iPhone 和 Android 上的 Clipy 键盘。",
+        "modelListens": "{model} 也会监听这些词，并且每个类似发音的拼写都会映射为对应单词。",
+        "modelSpellingOnly": "{model} 在进行语音转写时不会监听这些词。这些词是在转写完成后固定的，所以请在「类似发音」下添加容易拼错的拼写形式。",
+        "wordLabel": "单词",
+        "wordPlaceholder": "单词，按你的方式拼写（Clipy）",
+        "soundsLikeLabel": "类似发音",
+        "soundsLikePlaceholder": "类似发音，可选（clippy, klippy）",
+        "soundsLikeHint": "要替换的错误拼写，以逗号分隔。",
+        "add": "添加",
+        "remove": "移除",
+        "removeLabel": "移除 {word}",
+        "soundsLikeList": "替换 {spellings}",
+        "unusable": "未应用于转写文本：{spellings}。以标点符号开头或结尾的单词无法安全匹配。",
+        "overAppleLimit": "Apple 仅监听前 {limit} 个词。每个词仍会应用拼写修正。",
+        "full": "词典最多可容纳 {max} 个词。",
+        "learnTitle": "从我的修改中学习",
+        "learnHint": "边录边说粘贴文字后，Clipy 会在你编辑时再次读取该文本字段（暂停和重新开始时），以及在你离开该字段时，因此你按 Enter 发送的修正也会被统计。你修正过的词会直接加入词典，并弹出撤销提示。需要辅助功能权限。密码字段永远不会被读取，且仅保留这些词并存入你的词典。",
+        "suggestionsTitle": "来自你编辑的 {count, plural, one {# 条建议} other {# 条建议}}",
+        "suggestionReplaces": "添加 {word}，替换 {soundsLike}？",
+        "suggestionWord": "添加 {word}？",
+        "suggestionSeen": "已修正 {count} 次",
+        "addSuggestionLabel": "将 {word} 添加到词典",
+        "dismiss": "忽略",
+        "dismissLabel": "忽略 {word}",
+        "screenNames": {
+          "title": "来自你屏幕的名称",
+          "hint": "本地录制开始时，Clipy 会读取前台窗口，并识别其中的人名、公司和地点，且仅用于当前录制。内容在此台 Mac 上读取，绝不会保存或发送到任何地方。"
+        },
+        "introWindows": "推荐的英文模型会在你说话时识别这些词，并且每一份本地转写都会严格按照你输入的拼写呈现这些词。登录后，该列表会随你的 Clipy 账户保存，这样它也会同步到你的其他电脑以及 iPhone 和 Android 上的 Clipy 键盘。"
+      },
+      "introWindows": "Clipy 会在你停止录制后对本地录音进行语音转写：音频会发送到 Clipy，并由 Clipy 使用 Deepgram 进行转写。若要在本{device}上保留录音，请在下方选择一个语音模型，并在“使用…转写”下选择“本{device}上”。听写功能在此{device}上运行，使用的是 Clipy 自动下载的开源模型；除非“使用…转写”设置为云端。",
+      "slowPc": "建议在此{device}上使用 Clipy 云端：语音模型在此运行较慢，且在你工作时会占用内存。下载的模型仅在无法连接 Clipy 云端时使用。",
+      "recommendedFallback": "最佳备用方案"
+    },
+    "meetings": {
+      "title": "会议记录",
+      "enable": {
+        "title": "会议记录",
+        "subtitle": "捕获电脑音频的录制会将你的麦克风声音与通话声音区分开。之后，Clipy 会记录发言内容，并让模型生成摘要、决策和待办事项。不会有机器人加入通话。语音和文字由所选方舟服务处理。"
+      },
+      "offer": {
+        "title": "通话开始时询问是否录制",
+        "subtitle": "当 Zoom、Teams、浏览器中的 Meet 或其他通话应用开始使用你的麦克风时，Clipy 会询问是否录制。如果你同意，它会在通话结束时自动停止。"
+      },
+      "transcriber": "麦克风与系统音频分别交给 {model} 转写，通话对端合并显示。",
+      "noTranscriber": "请配置语音密钥。",
+      "voicesReady": "语音模型已安装：可以区分通话中的不同说话人。",
+      "voicesDownloading": "正在下载语音模型… {percent}%",
+      "voicesFailed": "语音模型下载失败。请关闭会议纪要后重新打开以重试；在此之前，通话中的所有人都将显示为同一个说话人。",
+      "voicesMissing": "语音模型（{size}）将在需要时下载。",
+      "writer": "纪要由{writer}生成。",
+      "systemAudio": "请开启录制的系统音频，以便捕捉通话内容。"
+    },
+    "transcribeWith": {
+      "title": "语音转写方式",
+      "intro": "适用于听写、边录边说和录制内容的统一选项。",
+      "beta": "测试版",
+      "device": {
+        "title": "在本{device}上",
+        "body": "私密且离线。数据不会离开你的{device}。",
+        "bodyPc": "使用下方的语音模型，在本{device}上运行。",
+        "detail": "听写、边录边说和录制内容由下方模型在本{device}上转写。你的音频不会离开设备。",
+        "detailPc": "听写、边录边说和录制内容使用下方的语音模型。使用已下载模型时，音频会保留在本{device}上；使用 Clipy（在线）时，录制内容会发送至 Clipy。"
+      },
+      "clipy": {
+        "title": "Clipy 云服务",
+        "body": "在 Clipy 上使用 Deepgram。对人名和口音识别效果更好。无需任何设置。",
+        "detail": "听写、边录边说和录制内容会将你的音频和词典单词发送至 Clipy，由 Clipy 使用 Deepgram 进行转写。视频和截图会保留在本{device}上。需要登录账号。"
+      },
+      "key": {
+        "title": "使用自己的密钥",
+        "body": "OpenRouter、OpenAI、Groq、Deepgram、AssemblyAI、ElevenLabs 或 Gemini。",
+        "provider": "服务商",
+        "detail": "听写、边录边说和录制内容会使用你的密钥将音频发送至{provider}（{host}）。视频和截图会保留在本{device}上。",
+        "label": "{provider} API 密钥",
+        "saved": "{provider}密钥已保存",
+        "replace": "替换",
+        "modelLabel": "语音转写模型",
+        "modelPlaceholder": "模型（可选，否则使用服务商默认模型）",
+        "openRouterModelPlaceholder": "模型（可选，默认为 openai/whisper-large-v3-turbo）"
+      },
+      "fallbackMac": "如果无法连接，将改用这台 Mac 进行语音转写。",
+      "fallbackPc": "如果听写功能无法连接到该设备，将改用这台{device}进行语音转写。",
+      "recommended": "推荐用于此{device}",
+      "reasonSlow": "推荐原因：此{device}配备{memory}GB内存和{cpus}个处理器线程，语音模型运行缓慢。Clipy云服务可在您说话时实时转写文字。",
+      "reasonSlowUnknown": "推荐原因：此{device}上的语音模型运行缓慢。Clipy云服务可在您说话时实时转写文字。",
+      "reasonFast": "推荐原因：Clipy云服务可在您说话时实时转写文字，因此听写内容会在您松开按键后立即粘贴。以下语音模型仍作为备用方案。",
+      "save": "保存",
+      "saving": "保存中…",
+      "saved": "已保存。",
+      "notRecommended": "在此{device}上不推荐"
     }
   },
   "ui": {
@@ -423,7 +733,7 @@
   },
   "camera": {
     "touchUp": {
-      "title": "美化我的外观",
+      "title": "人像美化",
       "subtitle": "柔化肌肤，淡化瑕疵",
       "strength": "美化强度"
     },
@@ -450,12 +760,12 @@
     "label": "窗口录制",
     "default": "默认",
     "window": {
-      "title": "仅窗口",
+      "title": "跟随窗口",
       "body": "只录制这个窗口，即使上面盖着其他窗口；移动窗口时也会跟随。录制时你可以继续在其他应用中工作。"
     },
     "area": {
-      "title": "窗口及屏幕区域",
-      "body": "录制窗口起始位置所在的屏幕区域，包含你的摄像头和 Flare。窗口移动时区域保持不动，经过该区域的任何内容也会被录下。"
+      "title": "固定屏幕区域",
+      "body": "移入该区域的其他窗口也会被录制。"
     },
     "chips": {
       "windowAnywhere": "窗口，无论它在哪里",
@@ -473,19 +783,19 @@
   "shortcuts": {
     "rows": {
       "screenshot_area": {
-        "label": "截图",
+        "label": "区域截图",
         "hint": "拖动选择一个区域"
       },
       "screenshot_display": {
-        "label": "全屏",
+        "label": "全屏截图",
         "hint": "截取整个屏幕"
       },
       "annotation": {
-        "label": "绘图",
+        "label": "切换画笔",
         "hint": "开启或关闭画笔"
       },
       "pause": {
-        "label": "暂停",
+        "label": "暂停或继续录制",
         "hint": "暂停或继续"
       },
       "mic": {
@@ -493,11 +803,11 @@
         "hint": "静音或恢复麦克风"
       },
       "camera": {
-        "label": "摄像头",
+        "label": "切换摄像头",
         "hint": "显示或隐藏气泡"
       },
       "clipboard_history": {
-        "label": "剪贴板",
+        "label": "剪贴板历史",
         "hint": "打开剪贴板历史"
       }
     },
@@ -509,8 +819,31 @@
     "clickToSet": "点击设置",
     "clearLabel": "清除快捷键",
     "clear": "清除",
-    "startStop": "开始 / 停止",
-    "worksAnywhere": "随处可用"
+    "startStop": "开始或停止录制",
+    "worksAnywhere": "随处可用",
+    "unavailable": "此快捷键不可用。请选择其他按键。",
+    "talk": {
+      "label": "边录边说",
+      "hint": "文字和录制",
+      "dictateLabel": "听写",
+      "dictateHint": "仅文字",
+      "howTo": "按住说话。免提操作：按两次，或按住按键并按空格键（空格键在与Control键组合时无效，会保留Control+Space）。按Esc取消。",
+      "press": "按任意键…（按Esc取消）",
+      "keys": {
+        "option": "⌥",
+        "right_option": "右⌥",
+        "control": "⌃",
+        "fn": "fn",
+        "right_shift": "右⇧",
+        "right_control": "右Ctrl"
+      },
+      "keysWindows": {
+        "control": "Ctrl",
+        "right_control": "右Ctrl",
+        "right_shift": "右 Shift"
+      },
+      "howToWindows": "按住以听写。如需免提，按两次或按住该键后按空格键（空格键对 Ctrl 无效，需保留 Ctrl+Space 快捷键）。按 Esc 取消。听写使用“设置-语音转写”中选定的模型。"
+    }
   },
   "effects": {
     "title": "效果",
@@ -571,7 +904,8 @@
       "extracting": "正在生成 AREC…",
       "readyCopied": "AREC 已就绪 · 路径已复制",
       "ready": "AREC 已就绪",
-      "failed": "本地处理失败"
+      "failed": "本地处理失败",
+      "transcribingOnDevice": "正在此{device}上进行语音转写…"
     },
     "recoveryAge": {
       "minutes": "{minutes} 分钟前",
@@ -731,12 +1065,12 @@
       "cloud": "云端",
       "cloudShort": "分享链接",
       "cloudHint": "边录边上传，结束后给你分享链接",
-      "local": "Local AI",
+      "local": "本地录制",
       "localShort": "在这台 {device} 上",
       "localHint": "将视频和 AREC 保存在这台 {device} 上",
-      "localEditionShort": "已保存在这台 {device} 上",
-      "localEditionHint": "视频、AREC 和转录文本都保存在这台 {device} 上",
-      "whatLocal": "Local AI 能做什么",
+      "localEditionShort": "保存在这台 {device} · 方舟转写",
+      "localEditionHint": "截图和 AREC 保存在此 {device}，音频和文字由所选方舟服务处理",
+      "whatLocal": "查看模型与数据设置",
       "preferences": "录制偏好设置"
     },
     "whatToRecord": "录制什么",
@@ -750,7 +1084,7 @@
       "noteLocal": "{app} 在 macOS 13 (Ventura) 或更新版本上录制屏幕。",
       "getExtension": "获取扩展"
     },
-    "videoStays": "视频保留在这台 {device} 上",
+    "videoStays": "录制资料保存在这台 {device} 上",
     "uploadsWhileRecording": "边录边上传，结束后给你链接",
     "open": "打开",
     "startingIn": "即将开始",
@@ -807,6 +1141,27 @@
           "cta": "获取终身版"
         }
       }
+    },
+    "micPrompt": {
+      "title": "无法使用麦克风",
+      "startWithoutMic": "不使用麦克风启动",
+      "chooseMic": "选择麦克风",
+      "cancel": "取消",
+      "reasons": {
+        "off": "麦克风已关闭。请先启动无声录制或选择一个麦克风。",
+        "permissionDenied": "系统设置中已禁用麦克风权限。请允许访问以录制声音，或选择不使用麦克风启动。",
+        "noDevice": "未连接麦克风。请连接一个麦克风以录制声音，或选择不使用麦克风启动。",
+        "deviceUnavailable": "{name} 不可用。请重新连接，选择其他麦克风，或选择不使用麦克风启动。"
+      }
+    },
+    "transcribe": "语音转写",
+    "meetingOffer": {
+      "call": "{app} 通话已开始。是否录制以生成会议纪要？",
+      "browser": "{app} 正在使用麦克风。是否录制通话以生成会议纪要？",
+      "detail": "Clipy 会分别录制你的麦克风和通话音频，然后生成发言人标注、内容摘要、决策事项和待办事项。不会有机器人加入通话。",
+      "record": "录制",
+      "notNow": "暂不",
+      "accepted": "系统音频已开启。选择共享内容并按录制按钮；{app} 通话结束时 Clipy 将自动停止录制。"
     }
   },
   "notes": {
@@ -935,7 +1290,75 @@
     "transcript": "转写",
     "copyTranscript": "复制转录文本",
     "noSpeech": "未识别到语音。",
-    "transcribing": "正在转写…"
+    "transcribing": "正在转写…",
+    "notOnPC": "此录制文件不在这台电脑上。",
+    "notOnDevice": "此录制文件不在这台{device}上。",
+    "loading": "正在打开录制…",
+    "untitled": "本地录制",
+    "rename": "重命名",
+    "renameLabel": "录制标题",
+    "renamePlaceholder": "为此录制命名",
+    "save": "存储",
+    "cancel": "取消",
+    "onThisPC": "存储到这台电脑",
+    "onThisDevice": "存储到此{device}",
+    "showInExplorer": "在文件管理器中显示",
+    "showInFolder": "在访达中显示",
+    "searchPlaceholder": "搜索转写内容…",
+    "searchLabel": "搜索转写内容",
+    "searchCount": "{current} / {total}",
+    "searchNoMatches": "无匹配项",
+    "previousMatch": "上一个匹配项",
+    "nextMatch": "下一个匹配项",
+    "clearSearch": "清除搜索",
+    "saveVideo": "存储视频…",
+    "saving": "正在存储…",
+    "saved": "已存储",
+    "saveFailed": "存储失败",
+    "allRecordings": "所有录像",
+    "shortcuts": {
+      "buttonLabel": "键盘快捷键",
+      "title": "键盘快捷键",
+      "playPause": "播放或暂停",
+      "skip5s": "快退或快进 5 秒",
+      "moments": "上一个或下一个关键时刻",
+      "seekFocused": "跳转到选中的时刻或行",
+      "toggleHelp": "显示或隐藏快捷键",
+      "keys": {
+        "space": "空格",
+        "enter": "回车"
+      }
+    },
+    "meeting": {
+      "tab": "会议",
+      "recordingTab": "片段和语音转写",
+      "callIn": "通过 {app} 拨入",
+      "copy": "复制会议纪要",
+      "copied": "已复制",
+      "write": "撰写会议纪要",
+      "rewrite": "重新撰写会议纪要",
+      "redoTranscript": "重新生成语音转写",
+      "transcribing": "正在通过方舟转写通话双方的语音…",
+      "voices": "正在区分通话中的不同说话人…",
+      "writing": "正在撰写会议纪要…",
+      "failed": "无法生成会议语音转写内容。",
+      "notes": "会议纪要",
+      "done": "完成",
+      "playFrom": "从 {time} 开始播放",
+      "writtenBy": "由 {writer} 根据语音转写内容撰写。重要内容请与录屏核对。",
+      "speakers": "说话人",
+      "you": "你",
+      "others": "其他人",
+      "person": "说话人 {n}",
+      "rename": "命名该说话人",
+      "nameLabel": "{speaker} 的名称",
+      "save": "保存",
+      "maybe": "（{name}？）",
+      "notSplit": "通话中的其他人合并显示，麦克风单独显示。",
+      "transcript": "谁在什么时候说了什么",
+      "noSpeech": "没有转写内容。",
+      "echoDropped": "从扬声器中识别到的{count, plural, one {# 行} other {# 行}}内容未计入你的发言。"
+    }
   },
   "whatsNew": {
     "features": {
@@ -943,7 +1366,8 @@
         "title": "剪贴板历史",
         "label": "剪贴板历史",
         "blurbMac": "你复制的一切，一个快捷键就能找回。只保存在这台 Mac 上，从不上传。",
-        "blurbWindows": "你复制的一切，一个快捷键就能找回。只保存在这台电脑上，从不上传。"
+        "blurbWindows": "你复制的一切，一个快捷键就能找回。只保存在这台电脑上，从不上传。",
+        "blurbLinux": "所有复制的内容，一个快捷键就能找到。文件保存在这台电脑上，永远不会上传。"
       },
       "window_recording": {
         "title": "录制单个窗口",
@@ -982,9 +1406,11 @@
         "blurb": "拖出一个框，从任意角调整大小，只录制该区域。"
       },
       "local_ai": {
-        "title": "Local AI",
-        "label": "Local AI",
-        "blurbMac": "把录制保存在这台 Mac 上。录制内容留在本地，Clipy 会写出转写和一份你的智能体能读取的 AREC。"
+        "title": "本地录制",
+        "label": "本地录制",
+        "blurbMac": "把录制保存在这台 Mac 上。录制内容留在本地，Clipy 会写出转写和一份你的智能体能读取的 AREC。",
+        "blurbWindows": "将录制文件保留在这台电脑上。视频不会离开本机，Clipy 会用 Deepgram 对音频进行语音转写。",
+        "blurbLinux": "将录制文件保留在这台电脑上。你的录制文件保持本地存储，Clipy 会生成文字稿，以及你的智能体可以读取的 AREC 文件。"
       },
       "agent": {
         "title": "让你的智能体录制",
@@ -1049,11 +1475,11 @@
       "areaStep2": "拖出一个框，再拖动它的角或边调整大小。",
       "areaStep3": "按 Enter 或点击“录制此区域”。",
       "areaDone": "你已录制了部分屏幕。",
-      "localStep1": "打开录制器，点击顶部栏下方的 Local AI。",
+      "localStep1": "打开录制器，点击顶部栏下方的 本地录制。",
       "localStep2Windows": "照常录制。录制内容留在本地；只有音频会被发送去转写，随后删除。",
-      "localStep2Mac": "照常录制。录制内容留在本地。",
-      "localStep3": "停止后，视频及其 AREC 会保存在这台 {device} 上，随时供你的智能体使用。",
-      "localDone": "你已完成一次 Local AI 录制。",
+      "localStep2Mac": "录制时可同步讲解，语音由所选方舟服务转写。",
+      "localStep3": "AREC 和截图保存在这台 {device} 上。需要保留视频时，请在偏好设置中选择完整模式。",
+      "localDone": "你已完成一次 本地录制 录制。",
       "agentDone": "你的智能体已用 Clipy 完成录制。",
       "frameNote": "练习区 · 不会录制任何内容",
       "mock": {
@@ -1093,11 +1519,11 @@
       "openRecorder": "打开录制器",
       "ticksNote": "你第一次完成时会自动打勾",
       "cloud": "云端",
-      "localAi": "Local AI",
+      "localAi": "本地录制",
       "startLocal": "开始本地录制",
       "start": "开始录制",
-      "nightCaption": "Local AI 已开启：录制器会变成深色",
-      "dayCaption": "云端和 Local AI 就在顶部栏下方",
+      "nightCaption": "本地录制 已开启：录制器会变成深色",
+      "dayCaption": "云端和 本地录制 就在顶部栏下方",
       "agentNote": "你的智能体首次录制时会自动打勾",
       "agentRun": "在终端中运行一次以下命令。使用其他智能体时，把 claude 换成 codex 或 cursor。",
       "agentRunLocal": "只需安装一次 CLI，你的智能体就能用 --local 通过 Clipy Local 录制。不会上传任何内容，也无需账号。",
@@ -1115,11 +1541,16 @@
       "media": "摄像头和麦克风",
       "menuBar": "菜单栏",
       "systemTray": "系统托盘",
-      "done": "全部就绪"
+      "done": "全部就绪",
+      "session": "屏幕共享",
+      "recordings": "录制文件",
+      "transcription": "模型与转写",
+      "dictation": "听写"
     },
     "settingsName": {
       "mac": "系统设置",
-      "windows": "Windows 设置"
+      "windows": "Windows 设置",
+      "linux": "你的系统设置"
     },
     "sidebar": {
       "label": "设置步骤",
@@ -1139,7 +1570,7 @@
       "title": "录一次，人人都能看懂，你的智能体也一样。",
       "start": "开始",
       "body": "录制你的屏幕、摄像头和声音，一停止就拿到链接，还能把录制内容作为可读上下文交给 Claude Code 或 Codex。我们来完成设置吧。",
-      "bodyLocal": "录制你的屏幕、摄像头画面和声音。视频保存在这台 {device} 上，Clipy 会生成转录文本和 AREC 文件，供 Claude Code、Codex 或 Cursor 等 AI 智能体读取。现在开始设置吧。"
+      "bodyLocal": "录制屏幕并讲解，截图和转写保存在这台 {device} 上，供智能体读取。轻量模式处理成功后删除原始视频。"
     },
     "signIn": {
       "title": "登录 Clipy",
@@ -1153,7 +1584,7 @@
     },
     "screen": {
       "title": "让 Clipy 看到你的屏幕",
-      "body": "macOS 只会询问一次。请在“录屏与系统录音”中为 Clipy 开启权限。Clipy 只在你录制时捕获屏幕。",
+      "body": "请在“录屏与系统录音”中为 Clipy 开启权限。录屏和中文转写无需辅助功能授权。",
       "pane": "录屏与系统录音",
       "allow": "允许屏幕录制",
       "granted": "屏幕录制已开启"
@@ -1204,7 +1635,8 @@
       "gotIt": "知道了",
       "bodyMac": "点击屏幕顶部的 Clipy 图标即可录制。无需保持任何窗口打开，Clipy 会一直在那里待命。",
       "bodyWindows": "点击时钟旁的 Clipy 图标即可录制。如果看不到，请点击 <key>^</key> 箭头：Windows 会把新图标藏在那里。把 Clipy 拖到任务栏上，或在任务栏设置中开启它，让它始终显示。",
-      "shortcut": "完成设置后，随时随地都能用以下快捷键开始和停止"
+      "shortcut": "完成设置后，随时随地都能用以下快捷键开始和停止",
+      "bodyLinux": "点击顶部栏或系统托盘上的 Clipy 图标，然后选择 <item>打开 Clipy</item> 开始录制。在 GNOME 上，托盘图标需要 AppIndicator 扩展，Ubuntu 已内置。"
     },
     "done": {
       "title": "你已准备好录制",
@@ -1220,11 +1652,12 @@
       "rows": {
         "signedIn": "已登录",
         "screen": "屏幕录制",
-        "clicks": "点击追踪",
+        "clicks": "辅助功能（可选，用于点击标注和自动粘贴）",
         "camera": "摄像头",
-        "microphone": "麦克风"
+        "microphone": "麦克风",
+        "session": "屏幕共享"
       },
-      "off": "未开启",
+      "off": "当前不可用",
       "needsOk": "需要你的许可",
       "turnOn": "开启",
       "fix": "修复",
@@ -1254,7 +1687,69 @@
       "trayHint": "Windows 会把新图标藏在 <key>^</key> 后面。把 Clipy 拖到任务栏上，一键即可打开。",
       "trayTime": "9:41",
       "trayDay": "星期二",
-      "startRecording": "开始录制"
+      "startRecording": "开始录制",
+      "linuxActivities": "活动",
+      "linuxTrayHint": "在大多数 Linux 桌面环境中，点击托盘图标会打开其菜单。在那里选择打开 Clipy。",
+      "shareTitle": "共享你的屏幕",
+      "shareButton": "共享",
+      "dictation": {
+        "before": "在周五前将更新发布到",
+        "heard": "clippy",
+        "fixed": "Clipy",
+        "after": "。",
+        "suggestion": "已添加到你的词典"
+      }
+    },
+    "session": {
+      "kind": {
+        "x11": "X11 会话",
+        "wayland": "Wayland 会话",
+        "unknown": "未检测到会话"
+      },
+      "title": "在 Linux 上无需授权",
+      "titleWayland": "Clipy 录制前会先询问你的桌面权限",
+      "bodyX11": "您当前处于 <b>X11</b> 会话，Clipy 可以直接录制您选择的屏幕、窗口或区域，无需额外权限。它仅在录制时捕获内容，同时还会记录您的点击操作以及按下的按键类型（如 Ctrl、Shift 或其他按键），但绝不会记录您输入的具体内容。录制结束后，它仅会检查快捷键所使用的按键：指针和笔工具使用的 Ctrl、Shift 和 Escape 键，以及开启边录边说功能后使用的说话按键。",
+      "bodyWayland": "您当前处于 <b>Wayland</b> 会话。Wayland 不允许应用自行读取屏幕内容，因此当您开始录制时，您的桌面会显示其自带的<b>共享屏幕</b>对话框。请在该对话框中选择要录制的屏幕或窗口，Clipy 将进行录制。您的桌面可能会记住该选择，因此后续录制将直接开始而不再询问，直到您在桌面设置中取消该权限。",
+      "waylandClicks": "在 Wayland 上录制时，可能暂时无法显示您的点击操作。请登录到 X11 会话（“Ubuntu on Xorg”或“Plasma (X11)”）以获取点击标记。",
+      "bodyUnknown": "Clipy 无法判断当前是哪种会话。在<b>X11</b> 上，它可以直接录制屏幕。在<b>Wayland</b> 上，录制开始时您的桌面会显示其自带的<b>共享屏幕</b>对话框（它可能会记住您的选择以便后续使用），Clipy 将录制您在该对话框中选择的内容。",
+      "devices": "在 Linux 上，麦克风和摄像头无需权限。您可以在录制器中随时开启它们。"
+    },
+    "transcription": {
+      "eyebrow": "可选",
+      "title": "在这台 Mac 上进行语音转写",
+      "body": "Clipy 正在下载其推荐的语音转写模型 {model}（{size}）。它在这台 Mac 上运行，因此您的音频不会被传出。您可以在下载期间继续进行设置。",
+      "bodyApple": "已选择方舟中文语音识别。录屏保存在本机，音频和转写内容由方舟处理。",
+      "starting": "正在开始下载…",
+      "downloading": "正在下载，{percent}%",
+      "meanwhile": "在完成之前，录制和听写将继续使用 Apple 内置的语音识别功能。",
+      "meanwhileCloud": "在完成之前，Clipy 云端将转写您的录制内容和听写，因此音频会发送至 Clipy。之后 Clipy 会自动切换到您 Mac 上的此模型。若要从一开始就将音频保留在此 Mac 上，请选择 Apple 内置的语音识别功能。",
+      "ready": "已准备就绪。语音转写将使用 {model}。",
+      "downloaded": "已下载。您可以随时在“设置”>“语音转写”中选择它。",
+      "waitingBusy": "录制结束后将自动开始。",
+      "waitingNetwork": "等待 Wi-Fi 连接。Clipy 不会通过个人热点或低数据模式下载。",
+      "waitingDisk": "需要约 {size} 的可用空间。请释放一些空间或稍后再下载。",
+      "waitingRetry": "下载已停止。Clipy 将在稍后重试。",
+      "declined": "Clipy 正在使用 Apple 内置的语音识别功能。您可以随时在“设置”>“语音转写”中下载 {model}。",
+      "otherChosen": "语音转写将使用您在“设置”>“语音转写”中选择的模型。",
+      "gaveUp": "下载未完成。请在此处或“设置”>“语音转写”中重试。",
+      "cancel": "取消",
+      "useApple": "改为使用 Apple 内置的语音识别功能",
+      "downloadNow": "立即下载"
+    },
+    "dictation": {
+      "eyebrow": "可选",
+      "title": "用说代替打字",
+      "holdBefore": "按住",
+      "holdAfter": "任意输入位置，说话，然后松开。Clipy 会把你说的话输入到光标所在的位置。",
+      "keyOff": "在“设置”→“快捷键”中选择一个听写按键，然后在任意位置用说代替打字。",
+      "learnBody": "如果 Clipy 听错了某个名称，可以当场更正，然后发送或点击其他位置。Clipy 会将该词添加到你的词典中，并弹出带撤销按钮的提示，下次就能正确拼写。",
+      "learnHint": "使用辅助功能。密码字段永远不会被读取，只有你更正过的词语会保留在你的词典中；登录时，词典会与你的 Clipy 账户一起保存。",
+      "modelWindows": "Clipy 会使用免费模型在这台电脑上将你说的话转换为文本。设置完成后，它会在后台自动下载。立即下载它，该按键即可使用；在“设置”→“语音转写”中可以查看其他模型。"
+    },
+    "recordings": {
+      "title": "Clipy 应将录制内容保存到哪里？",
+      "body": "录制内容会在录制期间保存在此 {device} 上。选择剩余空间最大的驱动器；一段录制需要 {needs} 可用空间才能开始。",
+      "note": "你可以随时在“设置”→“视频与音频”中更改此设置。"
     }
   },
   "clipboard": {
@@ -1377,7 +1872,8 @@
       "openInBrowser": "在浏览器中打开",
       "showInExplorer": "在文件资源管理器中显示",
       "showInFinder": "在访达中显示",
-      "dismiss": "关闭"
+      "dismiss": "关闭",
+      "showInFolder": "在文件夹中显示"
     },
     "hints": {
       "crop": "拖动选出要保留的区域。裁剪会在复制或上传时生效。",
@@ -1427,6 +1923,83 @@
       "saving": "正在保存…",
       "savePdf": "另存为 PDF…",
       "disclosure": "会把转录文本、关键时刻说明和被点击元素的标签发送给 Clipy 来撰写文档。视频和截图保留在这台{device}上，文档保存在录屏旁边。"
+    },
+    "title": "本地资料库",
+    "subtitle": "{count, plural, one {# 条录制} other {# 条录制}} · 此 {device} 上占用 {size}",
+    "search": "搜索录制内容",
+    "untitled": "{date} 的录制",
+    "today": "今天",
+    "yesterday": "昨天",
+    "status": {
+      "ready": "就绪",
+      "processing": "处理中",
+      "failed": "需要处理",
+      "recording": "录制中"
+    },
+    "origin": {
+      "agent": "由代理录制",
+      "talk": "边录边说素材"
+    },
+    "kept": "已保存",
+    "moments": "{count, plural, one {# 个时刻} other {# 个时刻}}",
+    "actions": {
+      "copyArecPath": "复制 AREC 路径",
+      "copied": "已复制",
+      "saveVideo": "保存视频…",
+      "saving": "保存中…",
+      "exportZip": "导出为 ZIP…",
+      "exporting": "导出中…",
+      "showInFinder": "在 Finder 中显示",
+      "showInExplorer": "在资源管理器中显示",
+      "showInFolder": "在文件夹中显示",
+      "keep": "保留",
+      "stopKeeping": "取消保留",
+      "keepHint": "被保留的录屏不会被自动清理。",
+      "retry": "重试",
+      "delete": "删除",
+      "confirmDelete": "确定将此录屏移到废纸篓吗？",
+      "confirmDeleteWindows": "确定将此录屏移到回收站吗？",
+      "moveToTrash": "移到废纸篓",
+      "moveToRecycleBin": "移到回收站",
+      "cancel": "取消"
+    },
+    "saved": "已保存 {name}",
+    "player": {
+      "missing": "该视频已不在此{device}上。",
+      "loading": "正在加载录屏…"
+    },
+    "keyMoments": {
+      "title": "关键时刻",
+      "pending": "正在挑选关键时刻…",
+      "empty": "此录屏中没有关键时刻。"
+    },
+    "transcript": {
+      "title": "文字记录",
+      "copy": "复制文字记录",
+      "pending": "正在转写…",
+      "empty": "未识别到语音。"
+    },
+    "agent": {
+      "title": "交给你的 AI 智能体",
+      "body": "将路径粘贴到 Claude Code、Codex 或 Cursor 中。智能体会直接从此{device}读取文字记录、关键时刻和截图。"
+    },
+    "sendTo": {
+      "title": "把内容发送给他人",
+      "body": "保存视频会生成一个易识别名称的 MP4 文件。可将其保存至桌面，或直接存入 OneDrive、Dropbox 或 Google Drive 文件夹，再通过 Teams、Slack 或电子邮件发送。",
+      "zip": "导出为 ZIP 可将 AREC、截图和文字稿打包在一起，方便对方的智能体读取。"
+    },
+    "processing": "Clipy 正在{device}上完成这段录制的处理。全程内容都保存在这里。",
+    "empty": {
+      "title": "暂无本地录制",
+      "body": "将录制器切换到本地 AI 模式并开始录制。每段录制都会连同文字稿和关键片段显示在这里，并保留在这台{device}上。"
+    },
+    "noMatch": "没有与“{query}”匹配的录制。",
+    "notFound": "此录制文件已不在这台{device}上。",
+    "cloud": {
+      "title": "云端资料库",
+      "open": "打开你的云端资料库",
+      "body": "你上传的录制文件，都在 clipy.online",
+      "failed": "无法打开浏览器。请访问 clipy.online/videos。"
     }
   },
   "cloudUpload": {
@@ -1443,5 +2016,106 @@
     "hint": "将此录制添加到你的 Clipy 资料库并复制分享链接。此{device}上的副本会保留。",
     "title": "分享链接",
     "body": "将此录制连同分享链接添加到你的 Clipy 资料库。任何拿到链接的人无需注册即可观看。Clipy 会生成转写、摘要并挑选关键时刻。视频及其点击和指针数据会发送到 Clipy；此{device}上的副本保持不变。"
+  },
+  "dictationPill": {
+    "listening": "Clipy 正在听写",
+    "working": "Clipy 正在输入你的文字"
+  },
+  "transcribe": {
+    "intro": "你通过听写或边录边说说出的所有内容都仅保存在这台{device}上。",
+    "clearAll": "全部清除",
+    "confirmClear": "清除全部？",
+    "copy": "拷贝",
+    "copied": "已拷贝",
+    "delete": "删除",
+    "more": "显示更多",
+    "less": "收起",
+    "kinds": {
+      "dictate": "听写",
+      "show": "边录边说"
+    },
+    "ago": "{unit, select, now {刚刚} m {{count}分钟前} h {{count}小时前} other {{count}天前}}",
+    "empty": "暂无记录。按住{key}说话，说完松开。你说的内容会自动粘贴到输入位置，并保存在这里。",
+    "emptyOff": "暂无记录。请先在设置的键盘快捷键中设置听写按键，之后按住该按键说话即可。",
+    "failed": "操作失败：{error}"
+  },
+  "pasteFallback": {
+    "title": {
+      "dictate": "你的听写内容",
+      "show": "你发送给智能体的内容"
+    },
+    "reasons": {
+      "clipboardFailed": "Clipy 无法将内容复制到剪贴板。请在此处手动拷贝。",
+      "noAccessibility": "请在系统设置的隐私与安全性-辅助功能中允许 Clipy，以便自动完成粘贴。",
+      "noAccessibilityLinux": "Clipy 无法自动帮你粘贴到当前应用。内容已存入剪贴板，请按 Ctrl+V 粘贴。",
+      "notPasted": "Clipy 无法自动完成粘贴。内容已存入剪贴板。",
+      "intoClipy": "Clipy 当时处于前台，内容可能未粘贴到你期望的位置。",
+      "appChanged": "你切换了应用，内容可能未粘贴到你期望的位置。",
+      "noTextField": "未选中任何文本输入框，内容可能未完成粘贴。"
+    },
+    "copy": "拷贝",
+    "copied": "已拷贝",
+    "close": "关闭",
+    "saved": "已保存至 Clipy，语音转写"
+  },
+  "modelNotice": {
+    "eyebrow": "语音转写",
+    "downloadingTitle": "正在下载 {model}",
+    "downloadingBody": "Clipy 推荐的语音转写模型（{size}）。它在这台 Mac 上运行，音频不会离开设备。",
+    "downloadingBodyWindows": "Clipy 推荐的语音转写模型（{size}）。它在这台 {device} 上运行，音频不会离开设备。",
+    "meanwhile": "下载完成前，Clipy 继续使用苹果内置的语音识别。",
+    "meanwhileOnline": "下载完成前，Clipy 继续在线语音转写。",
+    "percent": "{percent}%",
+    "pausedBusy": "录制期间已暂停，录制结束后自动继续。",
+    "pausedNetwork": "已暂停，等待连接 Wi-Fi 后继续。",
+    "pausedDisk": "已暂停，还需约 {size} 可用空间。",
+    "retrying": "下载已停止，Clipy 稍后会自动重试。",
+    "finished": "语音转写现已在这台 Mac 上使用 {model}。可在设置中更改。",
+    "finishedWindows": "语音转写现已在这台 {device} 上使用 {model}。可在设置中更改。",
+    "cancel": "取消",
+    "hide": "隐藏",
+    "dismiss": "关闭"
+  },
+  "learnedToast": {
+    "title": "已添加到你的词典",
+    "undone": "已从你的词典中移除",
+    "undoneNote": "Clipy 不会再次添加这些词。",
+    "replaces": "替换“{spelling}”",
+    "more": "还有 {count, plural, one {# 个词} other {# 个词}}",
+    "where": "从今往后按你的拼写方式书写。",
+    "undo": "撤销",
+    "close": "关闭"
+  },
+  "recordingsLocation": {
+    "title": "录制保存到",
+    "subtitle": "新录制的内容将保存到这里。已完成的录制会保留在原位置，并继续显示在你的素材库中。",
+    "loading": "加载中…",
+    "folder": "选定的文件夹",
+    "defaultTag": "默认",
+    "change": "更改",
+    "changeLabel": "更改录制内容的保存位置",
+    "driveFree": "{name}，剩余 {free}",
+    "driveLow": "{name}，剩余 {free}，空间不足",
+    "driveChosen": "{name}，剩余 {free}（使用中）",
+    "chooseFolder": "选择文件夹…",
+    "useDefault": "使用 Clipy 的默认文件夹",
+    "reveal": "在{app}中显示",
+    "freeOf": "总容量 {total}，剩余 {free}",
+    "free": "剩余 {free}",
+    "lowHint": "开始录制需要 {needs} 可用空间。",
+    "recommended": "推荐",
+    "lowTag": "空间不足",
+    "folderLine": "文件夹：",
+    "folderChosen": "你的文件夹：",
+    "chooseAnother": "选择其他文件夹…",
+    "fullTitle": "此处没有足够的空间进行录制。",
+    "fullTitleOn": "{name} 上没有足够的空间进行录制。",
+    "fullBody": "此处仅剩余 {free}，录制需要 {needs}。",
+    "betterHas": "{name} 剩余空间 {free}。",
+    "saveTo": "改为存储到 {name}",
+    "dismiss": "暂不",
+    "movedTitle": "录屏现保存到：",
+    "movedBody": "{path}。再次按下开始进行录制。",
+    "ok": "好"
   }
 }

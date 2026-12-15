@@ -2361,7 +2361,9 @@ export interface LocalRecordingDto {
   /** The title an agent gave at start, or the name the user gave it. */
   title?: string | null;
   directory: string;
-  videoPath: string;
+  videoPath: string | null;
+  lightweight?: boolean;
+  storageWarning?: string | null;
   arecPath: string;
   durationMs: number;
   recordedAtMs: number;
@@ -2421,6 +2423,8 @@ export interface LocalLibraryRowDto {
   expiresAtMs: number | null;
   arecPath: string | null;
   videoPath: string | null;
+  lightweight?: boolean;
+  storageWarning?: string | null;
   durationMs: number;
   title: string | null;
   preview: string | null;

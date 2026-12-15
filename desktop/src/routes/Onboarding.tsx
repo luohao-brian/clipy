@@ -120,7 +120,7 @@ function firstStepFor(
   if (!isMacOS) return "media";
   if (!permissions) return "screen";
   if (!isGranted(permissions.screenRecording) || screenBlocked) return "screen";
-  if (!isGranted(permissions.accessibility)) return "accessibility";
+  if (!LOCAL_EDITION && !isGranted(permissions.accessibility)) return "accessibility";
   return "media";
 }
 
@@ -690,18 +690,19 @@ async function requestOrOpenSettings(
   t: DesktopT,
   stale = false,
 ) {
-  try {
-    if (status === "denied" || stale) {
-      await openPrivacySettings(permission);
-    } else if (!(await requestDesktopPermission(permission))) {
-      await openPrivacySettings(permission);
-    }
-  } catch (err) {
+  // macOS can return false immediately while its own AX prompt is still
+  // visible. Use only the explicit settings link for this permission.
+  if (permission !== "accessibility" && status !== "denied" && !stale) {
     try {
-      await openPrivacySettings(permission);
+      if (await requestDesktopPermission(permission)) return;
     } catch {
-      throw new Error(t("onboarding.errors.openSettingsFailed", { settings: settingsName(t), error: String(err) }));
+      // Fall through to a single settings attempt.
     }
+  }
+  try {
+    await openPrivacySettings(permission);
+  } catch (err) {
+    throw new Error(t("onboarding.errors.openSettingsFailed", { settings: settingsName(t), error: String(err) }));
   }
 }
 
@@ -1668,14 +1669,14 @@ function DoneStep({
   const screenReady = !isMacOS || (isGranted(permissions?.screenRecording) && !screenStale);
   const clicksReady = !isMacOS || isGranted(permissions?.accessibility);
   const permissionsReady = isLinux || (permissions?.ready ?? false);
-  const ready = rechecked && screenConfirmed && signedIn && screenReady && clicksReady && permissionsReady;
+  const ready = rechecked && screenConfirmed && signedIn && screenReady && (LOCAL_EDITION || clicksReady) && permissionsReady;
 
   const rows: Array<{ id: string; label: string; ok: boolean; optional?: boolean; fix: StepId; detail?: string }> = [
     { id: "signedIn", label: t("onboarding.done.rows.signedIn"), ok: signedIn, fix: "signin", detail: auth?.user?.email },
     ...(isMacOS
       ? [
           { id: "screen", label: t("onboarding.done.rows.screen"), ok: screenReady, fix: "screen" as StepId },
-          { id: "clicks", label: t("onboarding.done.rows.clicks"), ok: clicksReady, fix: "accessibility" as StepId },
+          { id: "clicks", label: t("onboarding.done.rows.clicks"), ok: clicksReady, optional: LOCAL_EDITION, fix: "accessibility" as StepId },
         ]
       : []),
     // Linux: no camera or mic grants exist, so no rows that could only
@@ -1779,10 +1780,19 @@ function DoneStep({
             {!row.ok && (
               <button
                 type="button"
-                onClick={() => onFix(row.fix)}
+                onClick={() => {
+                  if (LOCAL_EDITION && row.fix === "accessibility") {
+                    void requestOrOpenSettings("accessibility", permissions?.accessibility, t)
+                      .catch((err) => setError(String(err)));
+                  } else {
+                    onFix(row.fix);
+                  }
+                }}
                 className="text-[12px] font-medium text-flash-600 hover:underline"
               >
-                {row.optional ? t("onboarding.done.turnOn") : t("onboarding.done.fix")}
+                {LOCAL_EDITION && row.fix === "accessibility"
+                  ? t("onboarding.permission.openSettings", { settings: settingsName(t) })
+                  : row.optional ? t("onboarding.done.turnOn") : t("onboarding.done.fix")}
               </button>
             )}
           </li>

@@ -30,7 +30,6 @@ export function CameraViewRows({
     <>
       <SettingRow
         title={t("view.title")}
-        subtitle={t("view.subtitle")}
         trailing={
           <InlineSelect<CameraView>
             ariaLabel={t("view.title")}

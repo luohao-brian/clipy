@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 import { open } from "@tauri-apps/plugin-shell";
 import { useTranslations } from "use-intl";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { focusReArmsHighlight, shouldShowSourceHighlight } from "../lib/sourceHighlight";
@@ -70,6 +71,7 @@ import {
   onUpdateRequired,
   onUploadProgress,
   requestCameraPermission,
+  requestDesktopPermission,
   restartToApplyUpdate,
   snoozeUpdatePrompt,
   retryRecoverableRecording,
@@ -148,10 +150,9 @@ import { AccountMenu } from "../components/recorder/AccountMenu";
 import { isWindowOnlyCapture, windowOnlyCameraNote, windowSourceHint, windowSourceNote } from "../lib/windowCapture";
 import { useDesktopT, type DesktopT } from "../lib/messages";
 import { Icon, Menu, OnOffPill, PrimaryButton, Row, ScreenHeader, type MenuItem, SectionTitle } from "../components/recorder/ui";
-import { APP_NAME, LOCAL_EDITION, LOCAL_PROJECT_URL } from "../lib/edition";
+import { APP_NAME, LOCAL_EDITION } from "../lib/edition";
 import { useMacAppRecordsScreen } from "../lib/olderMacos";
 import { LocalDestination } from "../edition-local/LocalDestination";
-import { LocalPitchBanner } from "../components/LocalPitchBanner";
 
 type ThumbnailMap = Record<string, string | null>;
 type AreaCaptureSource = Extract<CaptureSourceDto, { type: "area" }>;
@@ -184,6 +185,7 @@ function localStageLabel(status: LocalRecordingProgressDto, t: DesktopT): string
     case "extracting":
       return t("home.localStage.extracting");
     case "ready":
+      if (status.message?.startsWith("已保留原片")) return status.message;
       // The copy is the part the user cannot see happen, so the line says it
       // happened only when it did.
       return status.arec_copied ? t("home.localStage.readyCopied") : t("home.localStage.ready");
@@ -378,7 +380,6 @@ interface Props {
 
 const RECORDING_NOTES_KEY = "recording_notes";
 const settingsStore = new LazyStore("settings.json");
-const CLIPY_HOME_URL = LOCAL_EDITION ? LOCAL_PROJECT_URL : "https://clipy.online";
 /** Where a Mac below macOS 13 gets the Chrome extension (it records there). */
 const CHROME_EXTENSION_PAGE_URL = "https://clipy.online/chrome-screen-recorder";
 /** How often opening the popover may trigger an update check. */
@@ -446,7 +447,6 @@ type SourceTab = "display" | "window" | "area";
 // when Studio ships — the code paths underneath are kept alive on purpose.
 const STUDIO_ENABLED = false;
 const PREVIOUS_RECORDINGS_URL = "https://clipy.online/videos";
-const LOCAL_GUIDE_URL = LOCAL_EDITION ? `${LOCAL_PROJECT_URL}#readme` : "https://clipy.online/docs/local-recording";
 
 // Resolution tiers. Uploads are stored as encoded, with no server-side
 // re-compression, so resolution directly bounds storage; tiers marked `pro`
@@ -669,7 +669,19 @@ function sourceSummary(
 export default function Home({ user, onCloud, initialLocal = false }: Props) {
   const t = useDesktopT();
   const tHome = useTranslations("desktop.home");
-  const openHomeLabel = LOCAL_EDITION ? t("home.openLocalProject") : t("home.openSite");
+  const [storageMode, setStorageMode] = useState<"light" | "full">();
+  useEffect(() => {
+    if (!LOCAL_EDITION) return;
+    const refresh = () => { void invoke<"light" | "full">("get_recording_storage").then(setStorageMode).catch(() => {}); };
+    refresh();
+    const unlisten = listen("recording-storage-changed", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      void unlisten.then(stop => stop()).catch(() => {});
+    };
+  }, []);
+  const openHomeLabel = "模型与转写";
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<RecordingStateDto>(IDLE_STATE);
   const [upload, setUpload] = useState<UploadProgressDto | null>(null);
@@ -713,7 +725,7 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
     micDeviceId: null,
     reduceNoise: false,
   });
-  const [micChecking] = useState(false);
+  const [micChecking, setMicChecking] = useState(false);
   const [micCheckError, setMicCheckError] = useState<string | null>(null);
   const [micPermission, setMicPermission] = useState<PermissionStatus | null>(null);
   const [micPrompt, setMicPrompt] = useState<Extract<PreStartMicDecision, { kind: "prompt" }> | null>(null);
@@ -1010,6 +1022,9 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
     if (state.phase !== "idle" || !panelVisible || !recordingSettingsLoaded || captureSetupComplete) return;
     if (onboardingOpenedRef.current) return;
     onboardingOpenedRef.current = true;
+    // Local Macs offer the inline setup card on failure. Only the first
+    // launch or a user action can bring the guide to the foreground.
+    const offerSetup = () => LOCAL_EDITION && isMacOS ? false : offerOnboardingWindow();
     // Ask before opening. `permissionSetupComplete` is still false here on a
     // cold start (the check below runs after settings load) and after a
     // camera-only launch, and setup never closes itself, so opening it
@@ -1029,11 +1044,10 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
     // Setup card below stays as the way back in.
     void checkDesktopPermissions()
       .then(async (perm) => {
-        if (!perm.ready) return offerOnboardingWindow();
-        if (!(await probeScreenCapture())) return offerOnboardingWindow();
+        if (!perm.ready || !(await probeScreenCapture())) return offerSetup();
         finishPermissionSetup();
       })
-      .catch(() => offerOnboardingWindow())
+      .catch(offerSetup)
       .catch(() => {});
   }, [state.phase, panelVisible, recordingSettingsLoaded, captureSetupComplete, finishPermissionSetup]);
   useEffect(() => {
@@ -1202,7 +1216,7 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
     return () => { disposed = true; unlisten?.(); };
   }, []);
 
-  const toggleWebcam = async (enabled: boolean) => {
+  const toggleWebcam = async (enabled: boolean, automatic = false) => {
     if (webcamBusy || !panelVisibleRef.current || recordingFlowActiveRef.current) return;
     const request = ++webcamRequestRef.current;
     const isCurrent = () => request === webcamRequestRef.current && panelVisibleRef.current;
@@ -1211,6 +1225,10 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
     setWebcamBusy(true);
     try {
       if (enabled) {
+        if (automatic && LOCAL_EDITION && isMacOS) {
+          const permissions = await checkDesktopPermissions().catch(() => null);
+          if (permissions?.camera !== "granted" || !isCurrent()) return;
+        }
         const selectedDeviceId = await refreshWebcamDevices(true);
         if (!isCurrent()) return;
         await showWebcamBubble(selectedDeviceId);
@@ -1715,7 +1733,7 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
     if (state.phase !== "idle" || !panelVisible || !pickerOpen || !recordingSettingsLoaded || cameraOnly || windowOnly || webcamOn || webcamBusy) return;
     cameraAutoRef.current = true;
     if (recordingSettingsRef.current?.webcam.enabled === false) return;
-    void toggleWebcam(true);
+    void toggleWebcam(true, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase, panelVisible, pickerOpen, recordingSettingsLoaded, cameraOnly, windowOnly, webcamOn, webcamBusy]);
 
@@ -1732,7 +1750,7 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
       void toggleWebcam(false);
     } else if (!windowOnly && cameraParkedForWindowRef.current && !webcamOn && !cameraOnly && panelVisible && pickerOpen) {
       cameraParkedForWindowRef.current = false;
-      void toggleWebcam(true);
+      void toggleWebcam(true, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windowOnly, webcamOn, webcamBusy, startingRecording, state.phase, panelVisible, pickerOpen, cameraOnly]);
@@ -2541,6 +2559,9 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
         hideWebcamBubble().catch(() => {});
       }
       if (isPermissionDeniedError(err) && !cameraOnly) {
+        const denied = deniedPermission(err);
+        setError(permissionBlockedMessage(denied, t));
+        if (LOCAL_EDITION && isMacOS && (denied === "camera" || denied === "microphone")) return;
         // Never fail silently here. The picker is swapped for the setup card,
         // which on its own reads like nothing happened; say which permission
         // macOS refused and open the setup window. A camera or mic refusal
@@ -2548,8 +2569,7 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
         // screen grant, or the user is told to remove a grant that works.
         setPickerOpen(false);
         setPermissionSetupComplete(false);
-        setError(permissionBlockedMessage(deniedPermission(err), t));
-        void showOnboardingWindow().catch(() => {});
+        if (!LOCAL_EDITION || !isMacOS) void showOnboardingWindow().catch(() => {});
         return;
       }
       // A refusal the preflight missed (marker set mid-session, quota crossed
@@ -2589,13 +2609,25 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
       setError(t("home.errors.chooseSource"));
       return;
     }
-    const [freshDevices, freshPermissions] = await Promise.all([
-      listAudioInputDevices().catch(() => audioDevices),
-      checkDesktopPermissions().catch(() => null),
-    ]);
+    // Device enumeration and the level meter never request access. Do this
+    // only for a user-initiated recording which actually includes the mic.
+    if (micChecking) return;
+    setMicChecking(true);
+    let nextMicPermission: PermissionStatus | null;
+    let freshDevices: AudioDeviceDto[];
+    try {
+      const permissions = await checkDesktopPermissions().catch(() => null);
+      nextMicPermission = permissions?.microphone ?? micPermission;
+      if (isMacOS && audioOptions.includeMic && nextMicPermission === "notDetermined") {
+        const granted = await requestDesktopPermission("microphone").catch(() => false);
+        nextMicPermission = granted ? "granted" : "denied";
+      }
+      freshDevices = await listAudioInputDevices().catch(() => audioDevices);
+    } finally {
+      setMicChecking(false);
+    }
     setAudioDevices(freshDevices);
-    const nextMicPermission = freshPermissions?.microphone ?? micPermission;
-    if (freshPermissions) setMicPermission(freshPermissions.microphone);
+    setMicPermission(nextMicPermission);
 
     const decision = decidePreStartMic({
       options: audioOptions,
@@ -3023,7 +3055,7 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
       >
         <button
           type="button"
-          onClick={() => void open(CLIPY_HOME_URL).catch((err) => setError(String(err)))}
+          onClick={() => openSettings("transcription")}
           title={openHomeLabel}
           aria-label={openHomeLabel}
           className="flex h-9 items-center justify-center rounded-xl px-1 text-ink-text transition-transform hover:scale-105"
@@ -3304,7 +3336,7 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
               type="button"
               aria-label={t("home.destination.whatLocal")}
               title={t("home.destination.whatLocal")}
-              onClick={() => void open(LOCAL_GUIDE_URL).catch((err) => setError(String(err)))}
+              onClick={() => openSettings("transcription")}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-row hover:text-ink-text"
             >
               <Icon name="info" size={16} />
@@ -3535,7 +3567,8 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
               <p className="flex items-center justify-center gap-1.5 px-1 pt-2 text-[11px] text-ink-secondary">
                 <Icon name={recordingMode === "local" ? "lock" : "cloudUpload"} size={12} className="shrink-0" />
                 {recordingMode === "local"
-                  ? t("home.videoStays", { device: deviceName })
+                  ? storageMode === "light" ? "轻量模式 · 处理成功后删除 MP4"
+                    : storageMode === "full" ? "完整模式 · 保留原始 MP4" : t("home.videoStays", { device: deviceName })
                   : t("home.uploadsWhileRecording")}
               </p>
             )}
@@ -3700,7 +3733,6 @@ export default function Home({ user, onCloud, initialLocal = false }: Props) {
         <UpgradeBanner onUpgrade={() => void handleUpgrade("banner")} />
       )}
 
-      {(LOCAL_EDITION || !user) && phase === "idle" && captureSetupComplete && <LocalPitchBanner onSignIn={LOCAL_EDITION ? undefined : onCloud} />}
 
       {phase === "idle" && captureSetupComplete && !gated && captureMode !== "transcribe" && (
         <nav className="relative z-10 flex flex-shrink-0 items-start justify-around px-1 pb-2 pt-0" aria-label={t("home.strip.label")}>

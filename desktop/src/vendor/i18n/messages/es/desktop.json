@@ -331,6 +331,9 @@
       "screenshots": "Capturas de pantalla",
       "clipboard": "Portapapeles",
       "shortcuts": "Atajos",
+      "library": "Biblioteca local",
+      "audio": "Audio",
+      "files": "Archivos y permisos",
       "recordingsOnDevice": "Grabaciones en esta {device}",
       "clipy": "Clipy",
       "language": "Idioma"

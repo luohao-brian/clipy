@@ -6,7 +6,7 @@ import {
   setAdvancedSettings,
   type AdvancedSettingsDto,
 } from "../../lib/bridge";
-import { isLinux, isMacOS } from "../../lib/platform";
+import { isLinux } from "../../lib/platform";
 import { SettingRow, Switch } from "./ui";
 
 /** An action's error, without the "Error: " a rejection carries. */
@@ -70,7 +70,6 @@ export function AdvancedTab() {
 
   return (
     <div>
-      <p className="px-5 pb-1 pt-4 text-[12px] leading-snug text-ink-secondary">{t("intro")}</p>
       {error && (
         <div role="alert" className="mx-5 mt-2 rounded-xl bg-flash-50 px-3 py-2 text-[12px] leading-snug text-flash-600">
           {error}
@@ -79,7 +78,7 @@ export function AdvancedTab() {
       <SettingRow
         icon="bug"
         title={t("mode.title")}
-        subtitle={t("mode.subtitle")}
+        subtitle={enabled ? t("mode.subtitle") : undefined}
         trailing={
           <Switch
             checked={enabled}
@@ -92,7 +91,7 @@ export function AdvancedTab() {
       />
       <SettingRow
         title={t("controls.title")}
-        subtitle={isLinux ? t("controls.linux") : t("controls.subtitle")}
+        subtitle={isLinux ? t("controls.linux") : undefined}
         disabled={!enabled || isLinux}
         trailing={
           <Switch
@@ -106,7 +105,7 @@ export function AdvancedTab() {
       />
       <SettingRow
         title={t("clipboard.title")}
-        subtitle={isLinux ? t("clipboard.linux") : t("clipboard.subtitle")}
+        subtitle={enabled ? t("clipboard.subtitle") : undefined}
         disabled={!enabled}
         trailing={
           <Switch
@@ -120,7 +119,6 @@ export function AdvancedTab() {
       />
       <SettingRow
         title={t("overlay.title")}
-        subtitle={t("overlay.subtitle")}
         disabled={!enabled}
         trailing={
           <Switch
@@ -132,9 +130,6 @@ export function AdvancedTab() {
           />
         }
       />
-      <p className="px-5 pt-3 text-[12px] leading-snug text-ink-secondary">
-        {isMacOS ? t("footer.mac") : t("footer.other")}
-      </p>
     </div>
   );
 }

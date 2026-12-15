@@ -24,29 +24,24 @@ import {
 } from "../../lib/bridge";
 import { formatHotkey } from "../../lib/hotkey";
 import { showWhatsNewWindow } from "../../lib/whatsNew";
-import { deviceName, isLinux, isMacOS, isWindows, osName } from "../../lib/platform";
+import { deviceName, isLinux, isMacOS, isWindows } from "../../lib/platform";
 import { LOCALES, LOCALE_INFO, useLanguageChoice, type LanguageChoice } from "../../lib/i18n";
 import LocalModePanel from "../LocalModePanel";
 import { PlanRow } from "../UpgradePrompt";
 import { LOCAL_EDITION } from "../../lib/edition";
+import { StorageSetting } from "../../edition-local/StorageSetting";
 import { LocalPreferences } from "../../edition-local/LocalPreferences";
 import { CameraLookRows } from "./CameraLookRows";
 import { CameraViewRows } from "./CameraViewRows";
 import { AdvancedTab } from "./AdvancedTab";
 import { ShortcutsEditor } from "./ShortcutsEditor";
 import { TranscriptionTab } from "./TranscriptionTab";
-import { WindowCaptureChoice } from "./WindowCaptureChoice";
 import { RecordingsLocationRow } from "../RecordingsLocation";
 import { Icon, InlineSelect, PrimaryButton, SectionTitle, SettingRow, Switch, tabKeyTarget, type IconName } from "./ui";
 
 export type SettingsTab = "enhance" | "video" | "transcription" | "preferences" | "shortcuts" | "advanced";
 
-/**
- * Transcription has its own tab in the official app, Mac and Windows (the
- * Windows app transcribes on the PC with a downloaded model too). Clipy
- * Local keeps its own AI and transcription section under Preferences.
- */
-export const HAS_TRANSCRIPTION_TAB = !LOCAL_EDITION;
+export const HAS_TRANSCRIPTION_TAB = true;
 
 /** The tabs this build shows, in order. */
 export const SETTINGS_TABS: SettingsTab[] = [
@@ -163,6 +158,7 @@ export interface SettingsSheetProps {
  */
 export function SettingsSheet(p: SettingsSheetProps) {
   const t = useTranslations("desktop.settings");
+  const windowLabel = useTranslations("desktop.windowCapture");
   const language = useLanguageChoice();
   const panelId = useId();
   const [ownTab, setOwnTab] = useState<SettingsTab>(settingsTabOrDefault(p.initialTab));
@@ -232,7 +228,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
   };
 
   const clipboardSubtitle = !clipboardHistory
-    ? t("clipboardSubtitle.off", { device: deviceName })
+    ? undefined
     : clipboardKey?.registered
       ? t("clipboardSubtitle.registered", { hotkey: formatHotkey(clipboardKey.hotkey), device: deviceName })
       : clipboardKey?.hotkey
@@ -300,20 +296,10 @@ export function SettingsSheet(p: SettingsSheetProps) {
         )}
         {tab === "enhance" && (
           <div key="enhance" className="clipy-fade-in">
-            {/* This switch was decorative: permanently on, disabled, wired to
-                nothing, under the claim that noise suppression "runs on every
-                recording". None ran — the Mac recorder had no noise processing
-                at all — so the app was showing a filter as on that did not
-                exist. It is now the real control, and like every filter here it
-                is off until the user turns it on. */}
             <SettingRow
               icon="noise"
               title={t("reduceNoise.title")}
-              subtitle={
-                p.audioOptions.includeMic
-                  ? t("reduceNoise.subtitle")
-                  : t("reduceNoise.needsMic")
-              }
+              subtitle={p.audioOptions.includeMic ? undefined : t("reduceNoise.needsMic")}
               trailing={
                 <Switch
                   checked={p.audioOptions.includeMic && p.audioOptions.reduceNoise}
@@ -324,11 +310,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
               }
             />
             <CameraLookRows look={p.cameraLook} onChange={(look) => act(() => p.onCameraLook(look))} />
-            <SettingRow
-              icon="effects"
-              title={t("cameraEffects.title")}
-              subtitle={t("cameraEffects.subtitle")}
-            />
+
           </div>
         )}
 
@@ -336,7 +318,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
           <div key="video" className="clipy-fade-in">
             <SettingRow
               title={t("resolution.title")}
-              subtitle={p.isPro ? t("resolution.pro") : t("resolution.free")}
+              subtitle={p.isPro ? undefined : t("resolution.free")}
               trailing={
                 <InlineSelect<string>
                   ariaLabel={t("resolution.title")}
@@ -358,14 +340,22 @@ export function SettingsSheet(p: SettingsSheetProps) {
             {!isWindows && (
               <SettingRow
                 title={t("windowRecording.title")}
-                subtitle={t("windowRecording.subtitle")}
-              >
-                <WindowCaptureChoice value={p.videoOptions.windowCapture} onChange={p.onWindowCapture} />
-              </SettingRow>
+                subtitle={p.videoOptions.windowCapture === "area" ? windowLabel("area.body") : undefined}
+                trailing={
+                  <InlineSelect<WindowCaptureModeDto>
+                    ariaLabel={windowLabel("label")}
+                    value={p.videoOptions.windowCapture}
+                    onChange={p.onWindowCapture}
+                    items={[
+                      { value: "window", label: windowLabel("window.title") },
+                      { value: "area", label: windowLabel("area.title") },
+                    ]}
+                  />
+                }
+              />
             )}
             <SettingRow
               title={t("countdown.title")}
-              subtitle={t("countdown.subtitle")}
               trailing={
                 <InlineSelect<string>
                   ariaLabel={t("countdown.label")}
@@ -378,6 +368,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
                 />
               }
             />
+            <SectionTitle>{t("camera.title")}</SectionTitle>
             <CameraViewRows
               layout={p.webcamLayout}
               shape={p.webcamShape}
@@ -388,12 +379,10 @@ export function SettingsSheet(p: SettingsSheetProps) {
             />
             <SettingRow
               title={t("flip.title")}
-              subtitle={t("flip.subtitle")}
               trailing={<Switch checked={p.webcamMirrored} onChange={(v) => act(() => p.onMirror(v))} label={t("flip.title")} />}
             />
             <SettingRow
               title={t("persistBubble.title")}
-              subtitle={t("persistBubble.subtitle")}
               trailing={
                 <Switch
                   checked={p.persistWebcamPosition}
@@ -404,26 +393,27 @@ export function SettingsSheet(p: SettingsSheetProps) {
               }
             />
             <SettingRow
-              title={t("systemAudio.title")}
-              subtitle={p.cameraOnly ? t("systemAudio.cameraOnly") : t("systemAudio.subtitle")}
-              trailing={
-                <Switch
-                  checked={!p.cameraOnly && p.audioOptions.includeSystemAudio}
-                  disabled={p.cameraOnly}
-                  onChange={(v) => p.onAudioOptions({ ...p.audioOptions, includeSystemAudio: v })}
-                  label={t("systemAudio.title")}
-                />
-              }
-            />
-            <SettingRow
               title={t("camera.title")}
-              subtitle={p.webcamDevices.length === 0 ? t("camera.none") : t("camera.found", { count: p.webcamDevices.length })}
+              subtitle={p.webcamDevices.length === 0 ? t("camera.none") : undefined}
               trailing={
                 <InlineSelect<string>
                   ariaLabel={t("camera.title")}
                   value={p.webcamDeviceId ?? ""}
                   onChange={(v) => p.onWebcamDevice(v || null)}
                   items={[{ value: "", label: t("systemDefault") }, ...p.webcamDevices.map((d) => ({ value: d.id, label: d.name }))]}
+                />
+              }
+            />
+            <SectionTitle>{t("sections.audio")}</SectionTitle>
+            <SettingRow
+              title={t("systemAudio.title")}
+              subtitle={p.cameraOnly ? t("systemAudio.cameraOnly") : undefined}
+              trailing={
+                <Switch
+                  checked={!p.cameraOnly && p.audioOptions.includeSystemAudio}
+                  disabled={p.cameraOnly}
+                  onChange={(v) => p.onAudioOptions({ ...p.audioOptions, includeSystemAudio: v })}
+                  label={t("systemAudio.title")}
                 />
               }
             />
@@ -452,27 +442,24 @@ export function SettingsSheet(p: SettingsSheetProps) {
                 {p.devicesRefreshing ? t("refreshing") : t("refreshDevices")}
               </button>
             </SettingRow>
-            <RecordingsLocationRow />
+            {!LOCAL_EDITION && <><SectionTitle>{t("sections.files")}</SectionTitle><RecordingsLocationRow /></>}
             <SettingRow
               title={t("setup.title")}
-              subtitle={t("setup.subtitle", { os: osName })}
-            >
-              <button type="button" onClick={() => act(p.onSetupGuide)} className="rounded-lg bg-row px-2.5 py-1 text-[12px] font-medium text-ink-text hover:bg-row-hover">
+              trailing={<button type="button" onClick={() => act(p.onSetupGuide)} className="rounded-lg bg-row px-2.5 py-1 text-[12px] font-medium text-ink-text hover:bg-row-hover">
                 {t("setup.open")}
-              </button>
-            </SettingRow>
+              </button>}
+            />
           </div>
         )}
 
         {tab === "transcription" && HAS_TRANSCRIPTION_TAB && (
           <div key="transcription" className="clipy-fade-in pb-4">
-            <TranscriptionTab />
+            {LOCAL_EDITION ? <LocalPreferences /> : <TranscriptionTab />}
           </div>
         )}
 
         {tab === "shortcuts" && (
           <div key="shortcuts" className="clipy-fade-in pb-4">
-            <p className="px-5 pb-1 pt-4 text-[12px] leading-snug text-ink-secondary">{t("shortcutsHint")}</p>
             <ShortcutsEditor
               stopHotkey={p.hotkey}
               onStopHotkeyChange={p.onHotkeyChange}
@@ -525,10 +512,47 @@ export function SettingsSheet(p: SettingsSheetProps) {
             </div>}
             {!LOCAL_EDITION && p.user && !p.accountIsPro && <PlanRow onUpgrade={() => act(p.onUpgradePlan)} />}
 
-            <SectionTitle>{t("sections.language")}</SectionTitle>
+            <SectionTitle>{LOCAL_EDITION ? "录制文件" : t("sections.recordingsOnDevice", { device: deviceName })}</SectionTitle>
+            {LOCAL_EDITION && <><StorageSetting /><RecordingsLocationRow /></>}
+            {retentionDays !== null && (
+              <SettingRow
+                title={t("retention.title")}
+                subtitle={retentionDays === 0 ? undefined : t("retention.subtitle")}
+                trailing={
+                  <InlineSelect<string>
+                    ariaLabel={t("retention.title")}
+                    value={String(retentionDays)}
+                    onChange={(v) => {
+                      if (saving !== "retention") void chooseRetention(Number(v));
+                    }}
+                    items={[
+                      ...[7, 14, 30].map((days) => ({ value: String(days), label: t("retention.days", { days }) })),
+                      { value: "0", label: t("retention.never") },
+                    ]}
+                  />
+                }
+              />
+            )}
+            {retentionError && <p role="alert" className="px-5 pt-2 text-[12px] text-flash-600">{retentionError}</p>}
+            <SettingRow
+              title={t("openArec.title")}
+              trailing={
+                <Switch
+                  checked={p.openLocalArec}
+                  busy={saving === "arec"}
+                  onChange={(v) => void guarded("arec", () => p.onOpenLocalArec(v))}
+                  label={t("openArec.title")}
+                />
+              }
+            />
+            <details className="px-5 py-3 text-[13px] [&>section]:mt-3">
+              <summary className="cursor-pointer font-semibold">{t("sections.library")}</summary>
+              <LocalModePanel signedIn={LOCAL_EDITION || Boolean(p.user)} onRetentionDays={setRetentionDays} />
+            </details>
+
+            <SectionTitle>{t("sections.system")}</SectionTitle>
             <SettingRow
               title={t("language.title")}
-              subtitle={t("language.subtitle", { os: osName })}
               trailing={
                 <InlineSelect<string>
                   ariaLabel={t("language.label")}
@@ -543,7 +567,6 @@ export function SettingsSheet(p: SettingsSheetProps) {
               }
             />
 
-            <SectionTitle>{t("sections.system")}</SectionTitle>
             {!isWindows && (
               <SettingRow
                 title={t("launchAtLogin.title")}
@@ -552,9 +575,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
                     ? t("launchAtLogin.approval")
                     : loginItem === "unavailable"
                       ? t("launchAtLogin.unavailable")
-                      : isLinux
-                        ? t("launchAtLogin.subtitleLinux")
-                        : t("launchAtLogin.subtitle")
+                      : undefined
                 }
                 trailing={
                   <Switch
@@ -571,7 +592,6 @@ export function SettingsSheet(p: SettingsSheetProps) {
             {!isLinux && (
               <SettingRow
                 title={t("showInDock.title")}
-                subtitle={t("showInDock.subtitle")}
                 trailing={<Switch checked={p.showInDock} busy={saving === "dock"} onChange={(v) => void guarded("dock", () => p.onShowInDock(v))} label={t("showInDock.title")} />}
               />
             )}
@@ -580,7 +600,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
             <SectionTitle>{t("sections.recording")}</SectionTitle>
             <SettingRow
               title={t("recordingControls.title")}
-              subtitle={t("recordingControls.subtitle")}
+              subtitle={p.showRecordingControls ? undefined : t("recordingControls.subtitle")}
               trailing={
                 <Switch
                   checked={p.showRecordingControls}
@@ -591,10 +611,8 @@ export function SettingsSheet(p: SettingsSheetProps) {
               }
             />
 
-            <SectionTitle>{t("sections.screenshots")}</SectionTitle>
             <SettingRow
               title={t("annotate.title")}
-              subtitle={t("annotate.subtitle")}
               trailing={
                 <Switch
                   checked={p.screenshotEditor}
@@ -605,7 +623,6 @@ export function SettingsSheet(p: SettingsSheetProps) {
               }
             />
 
-            <SectionTitle>{t("sections.clipboard")}</SectionTitle>
             <SettingRow
               title={t("clipboardHistory")}
               subtitle={clipboardSubtitle}
@@ -627,55 +644,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
             {clipboardError && <p role="alert" className="px-5 pt-2 text-[12px] text-flash-600">{clipboardError}</p>}
 
 
-            <SectionTitle>{t("sections.recordingsOnDevice", { device: deviceName })}</SectionTitle>
-            <div className="flex gap-3 px-5 pb-2">
-              <span className="mt-0.5 shrink-0 text-ink-secondary">
-                <Icon name="info" size={18} />
-              </span>
-              <p className="text-[12px] leading-snug text-ink-secondary">
-                {retentionDays !== null && (retentionDays === 0
-                  ? t(LOCAL_EDITION ? "localEditionInfoNever" : "localInfoNever", { device: deviceName })
-                  : t(LOCAL_EDITION ? "localEditionInfo" : "localInfo", { device: deviceName, days: retentionDays }))}
-                {!LOCAL_EDITION && isWindows && ` ${t("localInfoWindows")}`}
-              </p>
-            </div>
-            {retentionDays !== null && (
-              <SettingRow
-                title={t("retention.title")}
-                subtitle={t("retention.subtitle")}
-                trailing={
-                  <InlineSelect<string>
-                    ariaLabel={t("retention.title")}
-                    value={String(retentionDays)}
-                    onChange={(v) => {
-                      if (saving !== "retention") void chooseRetention(Number(v));
-                    }}
-                    items={[
-                      ...[7, 14, 30].map((days) => ({ value: String(days), label: t("retention.days", { days }) })),
-                      { value: "0", label: t("retention.never") },
-                    ]}
-                  />
-                }
-              />
-            )}
-            {retentionError && <p role="alert" className="px-5 pt-2 text-[12px] text-flash-600">{retentionError}</p>}
-            <SettingRow
-              title={t("openArec.title")}
-              subtitle={t("openArec.subtitle")}
-              trailing={
-                <Switch
-                  checked={p.openLocalArec}
-                  busy={saving === "arec"}
-                  onChange={(v) => void guarded("arec", () => p.onOpenLocalArec(v))}
-                  label={t("openArec.title")}
-                />
-              }
-            />
-            <div className="[&>section]:mx-5 [&>section]:mt-0">
-              <LocalModePanel signedIn={LOCAL_EDITION || Boolean(p.user)} onRetentionDays={setRetentionDays} />
-            </div>
-
-            {LOCAL_EDITION ? <LocalPreferences version={p.version} onWhatsNew={() => void showWhatsNewWindow().catch(() => {})} /> : <SectionTitle>{t("sections.clipy")}</SectionTitle>}
+            {!LOCAL_EDITION && <SectionTitle>{t("sections.clipy")}</SectionTitle>}
             {!LOCAL_EDITION && <LinkRow label={t("links.recordings")} hint={t("links.recordingsHint")} onClick={() => act(p.onOpenRecordings)} />}
             {!LOCAL_EDITION && <LinkRow label={t("links.whatsNew")} hint={t("links.whatsNewHint")} onClick={() => void showWhatsNewWindow().catch(() => {})} />}
             {!LOCAL_EDITION && <LinkRow label={t("links.updates")} hint={p.version ? t("links.version", { version: p.version }) : t("links.latest")} onClick={() => act(p.onCheckForUpdates)} />}
@@ -740,7 +709,7 @@ function SettingsWindowLayout({
       <nav
         data-tauri-drag-region
         aria-label={title}
-        className={`flex w-[220px] shrink-0 select-none flex-col border-r border-subtle bg-canvas px-3 pb-5 ${isMacOS ? "pt-12" : "pt-6"}`}
+        className={`flex w-[192px] shrink-0 select-none flex-col border-r border-subtle bg-canvas px-3 pb-5 ${isMacOS ? "pt-12" : "pt-6"}`}
       >
         <p data-tauri-drag-region className="mb-3 px-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
           {title}
@@ -782,13 +751,13 @@ function SettingsWindowLayout({
         </div>
       </nav>
       <section className="flex min-w-0 flex-1 flex-col">
-        <header data-tauri-drag-region className={`shrink-0 select-none border-b border-subtle px-8 pb-3 ${isMacOS ? "pt-9" : "pt-6"}`}>
-          <h1 data-tauri-drag-region className="text-[22px] font-bold tracking-tight text-ink-text">
+        <header data-tauri-drag-region className={`shrink-0 select-none border-b border-subtle pb-3 ${isMacOS ? "pt-9" : "pt-6"}`}>
+          <h1 data-tauri-drag-region className="mx-auto w-full max-w-[700px] px-8 text-[20px] font-bold tracking-tight text-ink-text">
             {current}
           </h1>
         </header>
-        <div id={panelId} role="tabpanel" aria-labelledby={`${panelId}-${tab}`} className="clipy-scroll">
-          <div className="mx-auto w-full max-w-[680px] px-3 pb-8">{body}</div>
+        <div key={tab} id={panelId} role="tabpanel" aria-labelledby={`${panelId}-${tab}`} className="clipy-scroll">
+          <div className="mx-auto w-full max-w-[700px] px-3 pb-6 pt-1">{body}</div>
         </div>
       </section>
     </main>

@@ -1,15 +1,4 @@
 /// <reference types="vite/client" />
-/**
- * Remote switches for the official app, from clipy.online
- * (`app/api/desktop/config`), so they change without a release. The last
- * answer is kept, so the app behaves the same offline; with no answer yet
- * every switch is off.
- */
-
-/** `VITE_DESKTOP_CONFIG_URL` points a dev run at a local webapp; release builds ignore it. */
-const DEV_CONFIG_URL: string | undefined = import.meta.env.DEV ? import.meta.env.VITE_DESKTOP_CONFIG_URL : undefined;
-export const DESKTOP_CONFIG_URL = DEV_CONFIG_URL || "https://clipy.online/api/desktop/config";
-const CACHE_KEY = "clipy:desktop-config";
 const GITHUB_INSTALL_KEY = "clipy:github-install";
 
 /** The install came from the GitHub package (`distribution.json`), as last
@@ -51,28 +40,6 @@ export function parseDesktopConfig(raw: unknown): DesktopConfig | null {
   return { guestMode: guestMode === true };
 }
 
-export function cachedDesktopConfig(): DesktopConfig {
-  try {
-    return parseDesktopConfig(JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null")) ?? OFF;
-  } catch {
-    return OFF;
-  }
-}
-
-/** The current answer, saved for next time; the cached one when offline. */
-export async function fetchDesktopConfig(signal?: AbortSignal): Promise<DesktopConfig> {
-  try {
-    const res = await fetch(DESKTOP_CONFIG_URL, { signal, credentials: "omit", cache: "no-store" });
-    const body: unknown = res.ok ? await res.json() : null;
-    const config = parseDesktopConfig(body);
-    if (!config) return cachedDesktopConfig();
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({ version: 1, ...config }));
-    } catch {
-      // Storage blocked: this launch still uses the answer.
-    }
-    return config;
-  } catch {
-    return cachedDesktopConfig();
-  }
-}
+// This build has no remote switches or vendor configuration.
+export function cachedDesktopConfig(): DesktopConfig { return OFF; }
+export async function fetchDesktopConfig(_signal?: AbortSignal): Promise<DesktopConfig> { return OFF; }
