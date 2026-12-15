@@ -1,0 +1,2118 @@
+{
+  "native": {
+    "tray": {
+      "openClipy": "Open Clipy",
+      "openRecordingsFolder": "Open Recordings Folder",
+      "quit": "Quit Clipy",
+      "whatsNew": "What's New…",
+      "settings": "Settings…",
+      "localLibrary": "Local Library…",
+      "showPointer": "Show Pointer ({shortcut})",
+      "signIn": "Sign in to Clipy…",
+      "startRecording": "Start Recording",
+      "restartUpdate": "Restart to finish update ({version})",
+      "starting": "Starting…",
+      "cancel": "Cancel",
+      "stopRecordingElapsed": "Stop Recording  ({elapsed})",
+      "pauseRecording": "Pause Recording",
+      "cancelDiscard": "Cancel & Discard",
+      "resumeRecordingElapsed": "Resume Recording  ({elapsed})",
+      "stopRecording": "Stop Recording",
+      "stopping": "Stopping…",
+      "uploading": "Uploading…",
+      "cancelUpload": "Cancel Upload",
+      "localProcessing": "Processing…",
+      "localReady": "Ready",
+      "signedInAs": "Signed in as {email}",
+      "signOut": "Sign Out"
+    },
+    "appMenu": {
+      "checkForUpdates": "Check for Updates…",
+      "checking": "Checking for Updates…",
+      "downloading": "Downloading Update…",
+      "downloadingPercent": "Downloading Update… {percent}%",
+      "restartToUpdate": "Restart to Update to {version}…",
+      "upToDateTitle": "You're up to date",
+      "upToDateBody": "{app} {version} is the newest version.",
+      "readyTitle": "{app} {version} is ready to install",
+      "readyBody": "Restart {app} to finish updating.",
+      "restartNow": "Restart Now",
+      "later": "Later",
+      "availableTitle": "{app} {version} is available",
+      "availableDuringRecordingBody": "It downloads once your recording is finished.",
+      "checkFailedTitle": "Couldn't check for updates",
+      "checkFailedBody": "Check your internet connection and try again.\n\n{error}",
+      "restartFailedTitle": "Couldn't restart to update"
+    },
+    "tooltip": {
+      "starting": "Clipy, starting…",
+      "recording": "Clipy, recording {elapsed}",
+      "paused": "Clipy, paused at {elapsed}",
+      "stopping": "Clipy, stopping…",
+      "uploading": "Clipy, uploading…"
+    },
+    "notifications": {
+      "micSilent": "No microphone input detected. Check your mic or choose another input.",
+      "micNotStartedMac": "Microphone could not be started. Check macOS Microphone permission or choose another input.",
+      "micNotStartedWindows": "Microphone could not be started. Check Settings > Privacy & security > Microphone or choose another input.",
+      "micNotStartedLinux": "Microphone could not be started. Check that a microphone is connected and not muted in your sound settings, or choose another input.",
+      "windowsMicStartFailed": "Clipy could not start your microphone, so this recording has no mic audio. Open Settings > Privacy & security > Microphone and allow desktop apps to use it, or choose another microphone.",
+      "linuxMicStartFailed": "Clipy could not start your microphone, so this recording has no mic audio. Check that a microphone is connected and not muted in your sound settings, or choose another microphone.",
+      "micPaused": "Microphone paused, {device} disconnected. Waiting for it to return.",
+      "micSwitched": "Microphone switched to {device}",
+      "recoveryOne": "An unfinished recording is still saved on this computer. Open Clipy to upload or discard it.",
+      "recoveryMany": "{count} unfinished recordings are still saved on this computer. Open Clipy to upload or discard them.",
+      "clipboardCopiedOnly": "Copied. Clipy couldn't paste it for you, so press {key}.",
+      "linkCopied": "Video link ready and copied to your clipboard.",
+      "linkReady": "Your video link is ready.",
+      "talkTitle": "Talk to your agent",
+      "talkStartFailed": "Clipy could not start recording: {reason}",
+      "talkStopFailed": "Clipy could not finish this recording. It is kept in Local recordings.",
+      "talkEndingSoon": "Still recording. This take stops by itself in 30 seconds. Tap your talk key to finish it now.",
+      "dictateEndingSoon": "Still listening. This dictation stops by itself in 30 seconds. Tap your dictate key to finish it now.",
+      "talkNoWords": "No speech was heard, so nothing was pasted. The recording is kept in Local recordings.",
+      "talkCopiedOnly": "Copied. Press ⌘V to paste. Turn on Clipy in System Settings, Privacy & Security, Accessibility to paste automatically.",
+      "dictateNoWords": "No speech was heard, so nothing was pasted.",
+      "dictateStartFailed": "Clipy could not start dictating: {reason}",
+      "dictateFailed": "Clipy could not turn this dictation into words, so nothing was pasted.",
+      "dictateInterrupted": "Dictation stopped because a recording started. Nothing was pasted.",
+      "dictateNeedsModelWindows": "Dictate turns your words into text on this PC. Download the transcription model in Clipy Settings, Transcription, then hold the key again.",
+      "talkCopiedOnlyWindows": "Copied. Press Ctrl+V to paste.",
+      "talkCopiedWhileRecording": "Copied. Press Ctrl+V to paste. Your words are not shown on screen while you record, and are kept in Clipy, Transcribe.",
+      "talkKeptWhileRecording": "Your words are not shown on screen while you record. They are kept in Clipy, Transcribe.",
+      "clipboardClosedWhileRecording": "Clipboard history stays closed while you record, so what you copied stays out of the recording.",
+      "dictateNeedsModelLinux": "Dictate turns your words into text on this computer. Download a transcription model in Clipy Settings, Transcription, then hold the key again.",
+      "updateReady": "Clipy {version} is downloaded. It installs when you quit Clipy, or choose Restart to finish update in the Clipy menu.",
+      "updateReadyRestart": "Clipy {version} is downloaded. To install it, choose Restart to finish update in the Clipy menu."
+    },
+    "windowTitles": {
+      "dictation": "Clipy dictation",
+      "whatsNew": "What's new in Clipy",
+      "settings": "Clipy Settings",
+      "selectWindow": "Select a window",
+      "clipboard": "Clipboard history",
+      "annotate": "Annotate screenshot",
+      "welcome": "Welcome to Clipy",
+      "notes": "Notes",
+      "localRecording": "Clipy recording",
+      "localLibrary": "Clipy Local library"
+    },
+    "localExport": {
+      "saveVideoTitle": "Save video",
+      "exportZipTitle": "Export recording as ZIP",
+      "videoFilter": "MP4 video",
+      "zipFilter": "ZIP archive",
+      "saveDocumentTitle": "Save as Word",
+      "wordFilter": "Word document"
+    },
+    "agentConsent": {
+      "title": "Clipy: allow AI agents to record?",
+      "body": "A local AI agent (for example Claude Code) is asking Clipy to record your screen.\n\nThe normal recording indicator will always be visible, recordings auto-stop at their time limit, and only programs running as your user can ask.\n\nAllow agent-triggered recordings?",
+      "allow": "Allow",
+      "dontAllow": "Don't Allow"
+    },
+    "errors": {
+      "recordingFileMissing": "Clipy couldn't find this recording file. It may have been moved or deleted.",
+      "revealRecordingFileFailed": "Clipy couldn't show the recording file. Try again.",
+      "notSignedIn": "Not signed in",
+      "offline": "You're offline. Connect to the internet and try again.",
+      "offlineRecover": "You're offline. Connect to the internet and try Recover again.",
+      "micUnavailable": "Microphone unavailable. Turn Microphone off to record without it.",
+      "noScreenFrames": "Clipy could not capture your screen, so the recording was stopped and nothing was uploaded. Open System Settings > Privacy & Security > Screen Recording, make sure Clipy is turned on, then quit and reopen Clipy and try again.",
+      "noScreenFramesMacos12": "Clipy stopped this recording and nothing was uploaded. The Clipy Mac app records the screen on macOS 13 (Ventura) or later. To record this Mac's screen, use the Clipy Chrome extension or the web recorder at clipy.online.",
+      "noWindowFrames": "Clipy could not capture that window, so the recording was stopped and nothing was uploaded. Make sure the window is open and not minimized, and that Clipy is turned on in System Settings > Privacy & Security > Screen Recording, then try again.",
+      "unreadableScreenFrames": "Clipy could not record what your screen sent, so the recording was stopped and nothing was uploaded. Try again, or choose another display or window.",
+      "updateWindows": "Screen recording needs Windows 10 version 1903 or later. Update Windows in Settings > Windows Update, then try again.",
+      "optionUnsupported": "This version of Windows refused a screen capture setting. Update Windows in Settings > Windows Update, then try again.",
+      "directxUnavailable": "Windows could not start screen capture on this graphics card. Update your graphics driver, or record on the computer itself if this is Remote Desktop.",
+      "itemFailed": "Windows could not open that screen or window for capture. Pick the source again, then retry.",
+      "wgcStartFailed": "Windows could not start screen capture. Restart Clipy and retry, or update Windows and your graphics driver if it keeps happening.",
+      "windowNotListed": "That window is no longer in the list. Pick it again, then retry.",
+      "windowClosed": "That window has closed or can no longer be recorded. Pick it again, then retry.",
+      "windowHidden": "That window is hidden or on another desktop. Bring it back, then retry.",
+      "windowMinimized": "That window is minimised. Restore it on screen, then retry.",
+      "wgcNoFrames": "Windows started screen capture but sent no picture. Make sure the screen is on and unlocked, then retry; some work computers block screen recording.",
+      "displayDisconnected": "That display is no longer connected. Pick a screen, then retry.",
+      "displayNotListed": "That display is no longer in the list. Pick a screen, then retry.",
+      "windowOffscreen": "That window is not on screen any more. Bring it into view, then retry.",
+      "micStartFailedWindows": "Clipy could not start your microphone, so this recording has no mic audio. Open Settings > Privacy & security > Microphone and allow desktop apps to use it, or choose another microphone.",
+      "micSilentWindows": "No microphone input detected. Check that your mic is not muted and is allowed in Settings > Privacy & security > Microphone, or choose another input.",
+      "micStoppedWindows": "No microphone input detected. Your mic stopped sending audio. Check that it is connected, or choose another input.",
+      "micStartFailedLinux": "Clipy could not start your microphone, so this recording has no mic audio. Check that a microphone is connected and not muted in your sound settings, or choose another microphone.",
+      "micSilentLinux": "No microphone input detected. Check that your mic is not muted in your sound settings, or choose another input.",
+      "talkKeyUnsupported": "Use one key on its own: Option, Right Option, Control, Fn, Right Shift or F1 to F20. Letter keys would type while held, and Command would stop Control from highlighting.",
+      "dictationMicUnavailable": "The microphone could not be opened. Check the microphone chosen in Clipy's recording settings and Microphone access in System Settings, Privacy & Security.",
+      "talkKeyInUse": "That key is already used by the other kind of take (Option covers Right Option too). Pick another key, or clear it there first.",
+      "dictationMicUnavailableWindows": "The microphone could not be opened. Check the microphone chosen in Clipy's recording settings, and that microphone access is on in Windows Settings, Privacy & security, Microphone.",
+      "talkKeyUnsupportedWindows": "Use one key on its own: Ctrl, Right Ctrl, Right Shift or F1 to F20. Letter keys would type while held, Alt opens the app's menu when you let go, and the Windows key belongs to Windows shortcuts such as Win+H.",
+      "waylandNoPortalLinux": "Clipy records Wayland through the desktop's screen-sharing portal, and this session has none. Install xdg-desktop-portal and the backend for your desktop (xdg-desktop-portal-gnome, -kde, -wlr or -hyprland) and log in again, or choose an \"X11\" or \"Xorg\" session on the login screen.",
+      "x11NoDisplayLinux": "Clipy could not reach your X11 display, so it cannot record the screen. Start Clipy from your desktop session (DISPLAY must be set), then try again.",
+      "waylandPickWindowLinux": "On Wayland, windows are picked in the system dialog. Choose \"Choose in the system dialog\", then pick the window there.",
+      "waylandNoAreaLinux": "Recording part of the screen isn't available on Wayland yet. Record a screen or a window instead.",
+      "displayDisconnectedLinux": "The display being recorded was disconnected, so the recording stopped. Everything up to that moment is saved.",
+      "x11ServerGoneLinux": "Clipy lost its connection to the X11 display, so the recording stopped. Everything up to that moment is saved.",
+      "screenShareEndedLinux": "Screen sharing was stopped from the desktop, so the recording stopped. Everything up to that moment is saved.",
+      "cameraEndedLinux": "The camera stopped sending pictures, so the recording stopped. Everything up to that moment is saved.",
+      "portalNoPictureLinux": "The screen-sharing portal started but sent no picture.",
+      "screenShareCancelledLinux": "Screen sharing was cancelled in the system dialog.",
+      "portalMissingLinux": "This Wayland desktop has no screen-sharing portal. Install xdg-desktop-portal and the backend for your desktop (xdg-desktop-portal-gnome, -kde, -wlr or -hyprland), then log out and back in.",
+      "portalNoWindowLinux": "This desktop's screen-sharing portal can't share a single window. Record the whole screen instead.",
+      "portalNoScreenLinux": "This desktop's screen-sharing portal can't share a screen.",
+      "sharedSourceGoneLinux": "The shared screen or window went away (closed, unplugged or sharing stopped from the desktop).",
+      "x11DisplayUnsetLinux": "This is an X11 session but DISPLAY is not set, so there is no screen to record. Start Clipy from your desktop session rather than a terminal or service.",
+      "noGraphicalSessionLinux": "No graphical session found (neither WAYLAND_DISPLAY nor DISPLAY is set). Start Clipy from inside your desktop session.",
+      "cameraPermissionLinux": "Clipy can't open the camera. Make sure your user can use video devices (on most systems, the \"video\" group), then try again.",
+      "cameraBusyLinux": "The camera is in use by another app. Close it there, then try again.",
+      "talkKeyUnsupportedLinux": "Use one key on its own: Ctrl, Right Ctrl, Right Shift or F1 to F20. Letter keys would type while held, Alt opens the app's menu when you let go, and the Super key belongs to your desktop's shortcuts.",
+      "dictationMicUnavailableLinux": "The microphone could not be opened. Check the microphone chosen in Clipy's recording settings, and that it is not muted in your sound settings.",
+      "localUploadBusyRecording": "Finish the current recording first, then upload this one.",
+      "localUploadBusyUpload": "Another upload is still running. Try again when it finishes.",
+      "localUploadMissingVideo": "This recording's video file is missing, so there is nothing to upload.",
+      "localUploadNotSealed": "Stop the recording first, then upload it.",
+      "localUploadSignIn": "Sign in to Clipy to upload this recording.",
+      "localUploadCancelled": "Upload cancelled.",
+      "localUploadFailed": "The upload did not finish. Check your connection and try again.",
+      "advancedDuringRecording": "Finish or cancel the recording first. Advanced settings apply from your next recording."
+    },
+    "sources": {
+      "chooseInSystemDialogLinux": "Choose in the system dialog"
+    },
+    "shortcuts": {
+      "toggleRecordingLinux": "Start or stop a recording"
+    },
+    "updateBlocked": {
+      "recording": "A recording is in progress. Stop it before restarting.",
+      "upload": "An upload is still finishing. Try again in a moment.",
+      "talkTake": "Clipy is still pasting what you said. Try again in a moment.",
+      "localProcessing": "A local recording is still being processed. Try again when it is ready.",
+      "meetingProcessing": "Meeting notes are still being written. Try again when they are ready.",
+      "modelDownload": "A transcription model is still downloading. Try again when it finishes.",
+      "noneStaged": "No update is ready to install yet."
+    }
+  },
+  "app": {
+    "loading": "Loading Clipy…",
+    "computer": "computer",
+    "localEditionMismatch": {
+      "title": "This build of Clipy Local is mismatched",
+      "body": "Its window was built for Clipy Local, but the app around it is {binary}. Rebuild with pnpm tauri:build (or pnpm tauri:dev) so both halves come from the same edition.",
+      "official": "the official {app} app",
+      "older": "an older {app} build"
+    },
+    "firstLaunchUpdate": {
+      "title": "Getting the latest Clipy",
+      "body": "Clipy {version} is out. Downloading it now so you start on the newest version.",
+      "installing": "Installing. Clipy will reopen in a moment.",
+      "percent": "{percent}%"
+    }
+  },
+  "local": {
+    "expiry": {
+      "kept": "Kept",
+      "soon": "Clears soon",
+      "days": "{days, plural, one {Clears tomorrow} other {Clears in # days}}"
+    },
+    "status": {
+      "ready": "Ready to paste into your agent",
+      "saved": "Saved on this {device}",
+      "failed": "Recording needs attention",
+      "recording": "Recording on this {device}"
+    },
+    "preparing": "Preparing recording…",
+    "size": {
+      "kb": "{size} KB",
+      "mb": "{size} MB",
+      "gb": "{size} GB"
+    },
+    "datedExpiry": "{date} · {expiry}",
+    "retention": "Local recordings and their AREC context stay in {app}'s folder on this {device} and clear after {days, plural, one {# day} other {# days}} unless kept.",
+    "pathCopied": "Path copied",
+    "copyArecPath": "Copy AREC path",
+    "open": "Open",
+    "openRecordingsFolder": "Open recordings folder",
+    "showInExplorer": "Show in Explorer",
+    "showInFinder": "Show in Finder",
+    "showInFolder": "Show in folder",
+    "retry": "Retry",
+    "stopKeeping": "Stop keeping",
+    "keep": "Keep",
+    "rename": "Rename",
+    "renameLabel": "Recording title",
+    "renamePlaceholder": "Name this recording",
+    "save": "Save",
+    "moveToTrash": "Move to Trash",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "sectionLabel": "Local recordings",
+    "openingSignIn": "Opening sign-in…",
+    "signInToRecord": "Sign in for share links",
+    "totalOnDevice": "{size} on this {device} · clears after {days} days unless kept",
+    "totalOnDeviceNever": "{size} on this {device} · never cleared automatically",
+    "windowsAudio": "Video stays on this PC. Audio is sent to Clipy to be transcribed, unless you transcribe with a speech model on this PC.",
+    "hidePrevious": "Hide previous recordings",
+    "previous": "Previous recordings ({count})",
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "kept": "Kept",
+      "attention": "Needs attention",
+      "empty": "No recordings match this filter"
+    },
+    "sort": {
+      "label": "Sort by",
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "largest": "Largest"
+    },
+    "fullApp": {
+      "pitch": "Want share links anyone can watch, AI with no keys to manage and team workspaces? That is the full {fullApp} app, a separate download.",
+      "button": "Get {fullApp}"
+    },
+    "preferences": {
+      "sections": {
+        "aiAndTranscription": "AI and transcription",
+        "about": "About"
+      },
+      "loading": "Loading settings…",
+      "save": "Save",
+      "saving": "Saving…",
+      "megabytes": "{mb} MB",
+      "providers": {
+        "none": "Rules only",
+        "custom": "Custom URL"
+      },
+      "key": {
+        "saved": "{label} saved",
+        "replace": "Replace",
+        "replaceLabel": "Replace {label}",
+        "optional": "{label} (optional)",
+        "keep": "Keep the saved key",
+        "keepLabel": "Keep the saved key ({label})",
+        "removeHint": "Leave empty and save to remove it."
+      },
+      "model": {
+        "title": "Moment selection",
+        "saveLabel": "{action} moment selection",
+        "subtitle": "Rules pick moments from your clicks, Flare and drawing. A model can also pick the moments you point out while talking.",
+        "apiKey": "API key",
+        "modelLabel": "Model",
+        "modelPlaceholder": "Model name",
+        "modelDefaultPlaceholder": "Model (default {model})",
+        "baseUrlLabel": "Base URL",
+        "baseUrlPlaceholder": "Base URL, for example http://127.0.0.1:8080/v1",
+        "baseUrlDefaultPlaceholder": "Base URL (default {url})",
+        "savedRulesOnly": "Saved. Moments come from rules only.",
+        "savedProvider": "Saved. {provider} picks spoken cues from the next recording."
+      },
+      "transcription": {
+        "title": "Transcription",
+        "saveLabel": "{action} transcription",
+        "macSubtitle": "On this Mac with Apple Speech, while you record. The audio never leaves this Mac.",
+        "windowsSubtitle": "A downloaded model transcribes on this {device}. A provider key sends the audio to that provider instead.",
+        "macKeySubtitle": "Apple Speech transcribes on this Mac while you record, and the audio stays here. A provider key sends the audio to that provider instead.",
+        "apple": "On this Mac (Apple Speech)",
+        "englishFast": "English, fast (download, about 104 MB)",
+        "multilingual": "All languages (download, about 161 MB)",
+        "withKey": "{provider} (your key)",
+        "providerApiKey": "{provider} API key",
+        "modelLabel": "Transcription model",
+        "modelPlaceholder": "Model (optional, the provider's default otherwise)",
+        "saved": "Saved. Used from the next recording."
+      },
+      "download": {
+        "models": {
+          "english-fast": "English, fast (Parakeet TDT-CTC 110M)",
+          "multilingual": "All languages (Whisper base)"
+        },
+        "remove": "Remove ({size})",
+        "removeLabel": "Remove {label} ({size})",
+        "removing": "Removing…",
+        "installed": "Downloaded. Transcribes on this {device}.",
+        "verifying": "Checking the download…",
+        "downloading": "Downloading {received} of {total}",
+        "notDownloaded": "Not downloaded yet ({size}).",
+        "button": "Download",
+        "buttonLabel": "Download {label}",
+        "started": "Downloading {label}",
+        "milestone": "Downloading {label}, {percent, number, percent}",
+        "cancel": "Cancel",
+        "cancelLabel": "Cancel the {label} download",
+        "cancelling": "Cancelling…"
+      },
+      "privacyNoticeMac": "With no model provider and Apple Speech, nothing leaves this {device}. A model provider receives the transcript text, click labels and a bounded sample of pointer and key events. A transcription key sends the audio to that provider.",
+      "privacyNoticeWindows": "With no model provider and a downloaded transcription model, nothing leaves this {device}. A model provider receives the transcript text, click labels and a bounded sample of pointer and key events. A transcription key sends the audio to that provider.",
+      "about": {
+        "versionHint": "Version {version} · source and setup notes",
+        "sourceHint": "Source and setup notes",
+        "releases": "Releases",
+        "releasesHint": "New versions of Clipy Local"
+      }
+    },
+    "empty": "No local recordings yet"
+  },
+  "whatsNewCard": {
+    "updatedTo": "Updated to {version}",
+    "dismissLabel": "Dismiss what's new",
+    "dismiss": "Dismiss",
+    "newThings": "{count, plural, one {# new thing to try} other {# new things to try}}",
+    "more": "and {count} more",
+    "tryIt": "{count, plural, one {Try it} other {Try them}}",
+    "later": "Later"
+  },
+  "settings": {
+    "title": "Settings",
+    "tabs": {
+      "enhance": "Enhance",
+      "video": "Video & audio",
+      "transcription": "Transcription",
+      "preferences": "Preferences",
+      "shortcuts": "Shortcuts",
+      "advanced": "Advanced"
+    },
+    "transcriptionTab": {
+      "modelTitle": "Models on this {device}",
+      "wordsTitle": "Words and spelling"
+    },
+    "dismissError": "Dismiss",
+    "updateCheck": {
+      "checking": "Checking for updates…",
+      "upToDate": "You're up to date ({version}).",
+      "available": "Version {version} is ready to install.",
+      "install": "Install & Relaunch",
+      "installing": "Installing…",
+      "failed": "Couldn't check for updates. Try again in a moment."
+    },
+    "window": {
+      "loading": "Loading your settings…",
+      "unavailable": "Open Clipy from the menu bar to load your settings here.",
+      "openClipy": "Open Clipy"
+    },
+    "clipboardSubtitle": {
+      "off": "Paste anything you copied before. Stays on this {device}.",
+      "registered": "Paste anything you copied before with {hotkey}. Stays on this {device}.",
+      "unavailable": "{hotkey} isn't available, so nothing is saved. Pick another key under Shortcuts.",
+      "noKey": "Needs a shortcut to open. Set one for Clipboard under Shortcuts."
+    },
+    "reduceNoise": {
+      "title": "Reduce background noise",
+      "subtitle": "Turns down steady room noise like a fan or air conditioning. Off unless you turn it on.",
+      "needsMic": "Available when the microphone is on"
+    },
+    "cameraEffects": {
+      "title": "Camera effects",
+      "subtitle": "Backgrounds, cut-out, and frames live under Effects on the recorder."
+    },
+    "resolution": {
+      "title": "Resolution",
+      "pro": "Recorded at up to this size",
+      "free": "1440p, 4K and Native need Pro",
+      "proSuffix": "{label} · Pro"
+    },
+    "windowRecording": {
+      "title": "Window recording",
+      "subtitle": "What a Specific window recording captures"
+    },
+    "countdown": {
+      "title": "Recording countdown",
+      "subtitle": "A short count before capture begins",
+      "label": "Countdown",
+      "off": "Off",
+      "seconds": "{seconds, plural, one {# second} other {# seconds}}"
+    },
+    "flip": {
+      "title": "Flip camera",
+      "subtitle": "Flip the orientation of your camera"
+    },
+    "persistBubble": {
+      "title": "Persist camera bubble location",
+      "subtitle": "Leave the camera bubble at its last position"
+    },
+    "systemAudio": {
+      "title": "Use system audio",
+      "cameraOnly": "Available with screen recording",
+      "subtitle": "Everything you hear, even with headphones on"
+    },
+    "camera": {
+      "title": "Camera",
+      "none": "No camera found. Connect one, then refresh.",
+      "found": "{count, plural, one {# camera found} other {# cameras found}}"
+    },
+    "systemDefault": "System default",
+    "microphone": {
+      "title": "Microphone",
+      "none": "No microphone"
+    },
+    "refreshing": "Refreshing…",
+    "refreshDevices": "Refresh devices",
+    "setup": {
+      "title": "Camera and mic setup",
+      "subtitle": "Check Clipy's {os} permissions",
+      "open": "Open setup"
+    },
+    "notSignedIn": "Not signed in",
+    "signInToCloud": "Sign in to record to the cloud",
+    "sections": {
+      "system": "System",
+      "recording": "Recording",
+      "screenshots": "Screenshots",
+      "clipboard": "Clipboard",
+      "shortcuts": "Shortcuts",
+      "recordingsOnDevice": "Recordings on this {device}",
+      "clipy": "Clipy",
+      "language": "Language"
+    },
+    "launchAtLogin": {
+      "title": "Launch at login",
+      "approval": "Allow Clipy in System Settings → General → Login Items to finish.",
+      "unavailable": "Move Clipy to Applications to use launch at login.",
+      "subtitle": "Keep Clipy ready in the menu bar",
+      "subtitleLinux": "Keep Clipy ready in the system tray"
+    },
+    "showInDock": {
+      "title": "Show in Dock",
+      "subtitle": "Also show Clipy in the Dock, not just the menu bar"
+    },
+    "recordingControls": {
+      "title": "Recording controls",
+      "subtitle": "The floating dock beside your capture. Off records invisibly; stop with the shortcut or from here."
+    },
+    "annotate": {
+      "title": "Annotate before copying",
+      "subtitle": "Open each screenshot in the editor to add arrows, boxes, text or a redaction. Off: the screenshot is copied straight away."
+    },
+    "clipboardHistory": "Clipboard history",
+    "clipboardClash": "{app} also opens on {hotkey}, so it may get the key instead of Clipy. Uninstall {app}, or pick another key for Clipboard under Shortcuts.",
+    "shortcutsHint": "Click a field and press the keys.",
+    "localInfo": "Local recordings and their AREC context stay in Clipy's folder on this {device} and clear after {days} days unless kept. Cloud recordings keep a local copy only until the upload completes.",
+    "localEditionInfo": "Local recordings and their AREC context stay in Clipy's folder on this {device} and clear after {days} days unless kept.",
+    "localEditionInfoNever": "Local recordings and their AREC context stay in Clipy's folder on this {device} and are never cleared automatically.",
+    "localInfoNever": "Local recordings and their AREC context stay in Clipy's folder on this {device} and are never cleared automatically. Cloud recordings keep a local copy only until the upload completes.",
+    "localInfoWindows": "Local AI keeps the video on this PC. The audio is sent to Clipy to be transcribed, unless you choose a speech model in Settings, Transcription.",
+    "retention": {
+      "title": "Keep local recordings for",
+      "subtitle": "Older recordings move to the Trash unless kept.",
+      "days": "{days} days",
+      "never": "Never delete"
+    },
+    "openArec": {
+      "title": "Open the AREC when it's ready",
+      "subtitle": "Local recordings open in the viewer as soon as they finish. Off: no window, but the AREC path is copied either way, ready to paste to your agent."
+    },
+    "links": {
+      "recordings": "Your recordings",
+      "recordingsHint": "Open your library on clipy.online",
+      "whatsNew": "What's new",
+      "whatsNewHint": "New features, and a place to try each one",
+      "updates": "Check for updates",
+      "version": "Version {version}",
+      "latest": "Latest release",
+      "privacy": "Privacy",
+      "privacyHint": "What Clipy stores, and what it never reads"
+    },
+    "signOut": "Sign out",
+    "editAccount": "Edit account",
+    "signIn": "Sign in",
+    "language": {
+      "title": "Language",
+      "subtitle": "Menus, windows and notifications. System default follows your {os} language.",
+      "label": "Language"
+    },
+    "talk": {
+      "controlHint": "If macOS dictation is set to \"Press Control Key Twice\", turn that off in System Settings, Keyboard, Dictation.",
+      "fnClash": "macOS also uses the Fn key, so its emoji picker or dictation would open on top. Open System Settings, Keyboard, and set \"Press 🌐 key to\" to Do Nothing, or pick another talk key under Shortcuts.",
+      "pauseMedia": {
+        "title": "Pause media while talking",
+        "subtitle": "Pauses Music, Spotify or the TV app while you talk and resumes it when you finish, unless you changed it meanwhile. macOS asks once before Clipy can control each app. Videos in a browser keep playing."
+      },
+      "sounds": {
+        "title": "Sounds when talking",
+        "subtitle": "A short chime when Clipy starts listening, another when you let go, and a different one when a take is thrown away."
+      }
+    },
+    "transcription": {
+      "title": "Transcription",
+      "intro": "Clipy downloads its recommended open-source model by itself, and you can pick another model or Apple's built-in speech recognition instead. With either one your audio never leaves this Mac.",
+      "introCloud": "With the cloud chosen above, the model marked Fallback transcribes whenever the cloud can't be reached.",
+      "recommended": "Recommended",
+      "recommendedMultilingual": "Recommended for multiple languages",
+      "inUse": "In use",
+      "fallback": "Fallback",
+      "otherModels": "Other models",
+      "scope": {
+        "english": "English only",
+        "languages25": "25 languages",
+        "languages40": "About 40 languages, including Hindi",
+        "languages99": "About 99 languages"
+      },
+      "apple": {
+        "subtitle": "The languages your Mac supports. No download, and it transcribes live while you record."
+      },
+      "engine": {
+        "title": "Model on this {device}",
+        "apple": "Apple (built in)",
+        "appleHint": "Transcribes live while you record.",
+        "modelHint": "Transcribes each recording right after you stop.",
+        "builtInWindows": "Clipy (online)",
+        "builtInWindowsHint": "Clipy transcribes each recording after you stop."
+      },
+      "model": {
+        "size": "{size} download",
+        "installed": "Downloaded, uses {size}",
+        "downloading": "Downloading, {percent}%",
+        "download": "Download",
+        "cancel": "Cancel",
+        "needsDictionary": "Downloaded. Add its dictionary helper ({size}) so it listens for your dictionary words.",
+        "addDictionary": "Add",
+        "use": "Use",
+        "remove": "Remove",
+        "confirmRemove": "Yes, remove",
+        "keep": "Keep",
+        "delete": "Delete"
+      },
+      "fillers": {
+        "title": "Remove filler words",
+        "subtitle": "Takes \"um\", \"uh\", \"erm\" and \"hmm\" out of English local transcripts and out of what Talk to your agent pastes. Transcripts in other languages are left as they are. On by default. Turn it off to keep every word as spoken."
+      },
+      "style": {
+        "title": "Dictation style",
+        "subtitleDefault": "Default pastes exactly what you said. Other styles send the finished words (text, not audio) to Clipy, which rewrites the tone with Google Gemini before the paste.",
+        "subtitleStyled": "{style}: the finished words (text, not audio) go to Clipy, which rewrites the tone with Google Gemini before the paste. If that takes more than a moment, the words paste as heard.",
+        "signIn": "Sign in to Clipy to use a dictation style. Without it, dictation pastes exactly what you said.",
+        "modes": {
+          "default": "Default",
+          "formal": "Formal",
+          "casual": "Casual",
+          "very_casual": "Very casual",
+          "excited": "Excited"
+        }
+      },
+      "language": {
+        "title": "Dictation language",
+        "subtitleAuto": "Follows this computer's language: {language}. Choose another if you dictate in a different language.",
+        "subtitleAutoUnknown": "Follows this computer's language. Choose another if you dictate in a different language.",
+        "subtitleEnglish": "Clipy cloud listens for English only, which keeps names and terms most accurate.",
+        "subtitleMixed": "For switching between Hindi and English mid-sentence. Names and terms can be less accurate than with one language.",
+        "subtitleOne": "Clipy cloud listens for {language}.",
+        "auto": "Automatic ({language})",
+        "autoUnknown": "Automatic",
+        "english": "English",
+        "hindiEnglish": "Hindi + English (mixed)"
+      },
+      "dictionary": {
+        "title": "Dictionary",
+        "empty": "Add names, products and jargon so local transcripts spell them right.",
+        "count": "{count, plural, one {# word} other {# words}} spelled your way in local transcripts.",
+        "edit": "Edit",
+        "hide": "Done",
+        "intro": "Apple's speech recognition listens for these words while you talk, and every local transcript, whichever engine wrote it, spells them exactly as you typed them. When you are signed in, the list is saved with your Clipy account, so it follows you to your other computers and the Clipy keyboard on iPhone and Android.",
+        "modelListens": "{model} listens for these words too, and each Sounds like spelling still becomes the word.",
+        "modelSpellingOnly": "{model} does not listen for these words while it transcribes. They are fixed afterwards, so add the spellings it gets wrong under Sounds like.",
+        "wordLabel": "Word",
+        "wordPlaceholder": "Word, spelled your way (Clipy)",
+        "soundsLikeLabel": "Sounds like",
+        "soundsLikePlaceholder": "Sounds like, optional (clippy, klippy)",
+        "soundsLikeHint": "Misspellings to replace, separated by commas.",
+        "add": "Add",
+        "remove": "Remove",
+        "removeLabel": "Remove {word}",
+        "soundsLikeList": "Replaces {spellings}",
+        "unusable": "Not applied to transcripts: {spellings}. Words that start or end with punctuation can't be matched safely.",
+        "overAppleLimit": "Apple listens for the first {limit} words. Every word still gets the spelling fix.",
+        "full": "The dictionary holds up to {max} words.",
+        "learnTitle": "Learn from my edits",
+        "learnHint": "After Talk to your agent pastes your words, Clipy reads that text field again while you edit it (when you pause and when you start again) and when you leave it, so a fix you send with Enter still counts. Words you corrected go straight into your dictionary, with a pop-up to undo. Needs Accessibility. Password fields are never read, and only the words are kept, in your dictionary, which is saved with your Clipy account when you are signed in.",
+        "suggestionsTitle": "{count, plural, one {# suggestion} other {# suggestions}} from your edits",
+        "suggestionReplaces": "Add {word}, replaces {soundsLike}?",
+        "suggestionWord": "Add {word}?",
+        "suggestionSeen": "Corrected {count} times",
+        "addSuggestionLabel": "Add {word} to the dictionary",
+        "dismiss": "Dismiss",
+        "dismissLabel": "Dismiss {word}",
+        "screenNames": {
+          "title": "Names from your screen",
+          "hint": "When a local recording starts, Clipy reads the window in front and listens for the people, companies and places on it, for that recording only. It is read on this Mac and never saved or sent anywhere."
+        },
+        "introWindows": "The recommended English model listens for these words while you talk, and every local transcript spells them exactly as you typed them. When you are signed in, the list is saved with your Clipy account, so it follows you to your other computers and the Clipy keyboard on iPhone and Android."
+      },
+      "introWindows": "Clipy transcribes your Local recordings after you stop: the audio is sent to Clipy, which transcribes it with Deepgram. To keep recordings on this {device}, pick a speech model below and choose On this {device} under Transcribe with. Dictation runs on this {device} with the open-source model Clipy downloads by itself, unless Transcribe with is the cloud.",
+      "slowPc": "Clipy cloud is recommended on this {device}: a speech model runs slowly here and holds memory while you work. A model you download is used only when Clipy cloud can't be reached.",
+      "recommendedFallback": "Best fallback"
+    },
+    "meetings": {
+      "title": "Meeting notes",
+      "enable": {
+        "title": "Meeting notes",
+        "subtitle": "Recordings that capture your computer's audio keep your microphone and the call apart. Afterwards Clipy writes down who said what and asks your model for a summary, decisions and action items. No bot joins the call. Turning this on downloads the voice models (47 MB) once."
+      },
+      "offer": {
+        "title": "Offer to record calls",
+        "subtitle": "When Zoom, Teams, Meet in a browser or another call app starts using your microphone, Clipy asks whether to record. If you say yes, it stops when the call ends."
+      },
+      "transcriber": "Transcribed on this computer with {model}.",
+      "noTranscriber": "Download a transcription model above: meeting transcripts are made on this computer.",
+      "voicesReady": "Voice models installed: the people on the call are told apart.",
+      "voicesDownloading": "Downloading the voice models… {percent}%",
+      "voicesFailed": "The voice models did not download. Turn meeting notes off and on to try again; until then everyone on the call is one speaker.",
+      "voicesMissing": "The voice models ({size}) download when needed.",
+      "writer": "Notes are written by {writer}.",
+      "systemAudio": "Turn on system audio for the recording, so the call is captured."
+    },
+    "transcribeWith": {
+      "title": "Transcribe with",
+      "intro": "One choice for Dictate, Show and recordings.",
+      "beta": "Beta",
+      "device": {
+        "title": "On this {device}",
+        "body": "Private and offline. Nothing leaves your {device}.",
+        "bodyPc": "The speech model below, on this {device}.",
+        "detail": "Dictate, Show and recordings are transcribed by the model below, on this {device}. Your audio never leaves it.",
+        "detailPc": "Dictate, Show and recordings use the speech model below. With a downloaded model your audio stays on this {device}; with Clipy (online), recordings are sent to Clipy."
+      },
+      "clipy": {
+        "title": "Clipy cloud",
+        "body": "Deepgram on Clipy. Better with names and accents. Nothing to set up.",
+        "detail": "Dictate, Show and recordings send their audio and your dictionary words to Clipy, which transcribes them with Deepgram. Video and screenshots stay on this {device}. You need to be signed in."
+      },
+      "key": {
+        "title": "Your own key",
+        "body": "OpenRouter, OpenAI, Groq, Deepgram, AssemblyAI, ElevenLabs or Gemini.",
+        "provider": "Provider",
+        "detail": "Dictate, Show and recordings send their audio to {provider} ({host}) with your key. Video and screenshots stay on this {device}.",
+        "label": "{provider} API key",
+        "saved": "{provider} key saved",
+        "replace": "Replace",
+        "modelLabel": "Transcription model",
+        "modelPlaceholder": "Model (optional, the provider's default otherwise)",
+        "openRouterModelPlaceholder": "Model (optional, openai/whisper-large-v3-turbo otherwise)"
+      },
+      "fallbackMac": "If it can't be reached, this Mac transcribes instead.",
+      "fallbackPc": "If a dictation can't reach it, this {device} transcribes it instead.",
+      "recommended": "Recommended for this {device}",
+      "reasonSlow": "Recommended because this {device} has {memory} GB of memory and {cpus} processor threads, where a speech model runs slowly. Clipy cloud streams your words while you talk.",
+      "reasonSlowUnknown": "Recommended because a speech model runs slowly on this {device}. Clipy cloud streams your words while you talk.",
+      "reasonFast": "Recommended because Clipy cloud streams your words while you talk, so a dictation pastes right after you let go. The speech model below stays as the fallback.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "notRecommended": "Not recommended on this {device}"
+    },
+    "advanced": {
+      "intro": "For showing a problem with Clipy itself, for example when support asks you to. Changes apply from your next recording.",
+      "mode": {
+        "title": "Advanced mode",
+        "subtitle": "Turns on the options below. When it is off, recordings never show Clipy's own windows."
+      },
+      "controls": {
+        "title": "Show Clipy's controls in recordings",
+        "subtitle": "The recording dock, its tips and the camera toolbar appear in what you record.",
+        "linux": "Linux records every window on screen, so Clipy's controls already appear in your recordings."
+      },
+      "clipboard": {
+        "title": "Show the clipboard picker in recordings",
+        "subtitle": "The picker and what you copied appear in what you record. Check the recording before you share it.",
+        "linux": "The picker can open during a recording and appears in it, with what you copied. Check the recording before you share it."
+      },
+      "overlay": {
+        "title": "Show a debug overlay in recordings",
+        "subtitle": "A small panel in the top corner of what you record shows live numbers about the recording, such as frame rate, audio, upload and memory, and is recorded with it."
+      },
+      "footer": {
+        "mac": "A recording of one window by itself never shows them. Record your screen or an area instead.",
+        "other": "Recordings made with these on note that Clipy's windows are in the picture."
+      }
+    }
+  },
+  "ui": {
+    "on": "On",
+    "off": "Off",
+    "back": "Back",
+    "more": "More"
+  },
+  "camera": {
+    "touchUp": {
+      "title": "Touch up my appearance",
+      "subtitle": "Softens skin and evens out blemishes",
+      "strength": "Touch up strength"
+    },
+    "autoLighting": {
+      "title": "Auto lighting",
+      "subtitle": "Look great in any lighting"
+    },
+    "view": {
+      "title": "Camera view",
+      "subtitle": "A floating bubble, or docked to one side",
+      "floating": "Floating",
+      "square": "Square",
+      "left": "Docked left",
+      "right": "Docked right"
+    },
+    "size": {
+      "title": "Camera size",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    }
+  },
+  "windowCapture": {
+    "label": "Window recording",
+    "default": "Default",
+    "window": {
+      "title": "Only the window",
+      "body": "Records just this window, even with other windows on top of it, and follows it if you move it. Keep working in other apps while it records."
+    },
+    "area": {
+      "title": "Window and screen area",
+      "body": "Records the part of the screen where the window starts, with your camera and Flare. The area stays put if the window moves, and anything that crosses it is recorded too."
+    },
+    "chips": {
+      "windowAnywhere": "The window, wherever it is",
+      "otherWindows": "Other windows",
+      "popups": "Pop-up menus",
+      "camera": "Camera",
+      "flare": "Flare",
+      "outsideArea": "Anything outside the area"
+    }
+  },
+  "selectDesktop": {
+    "title": "Select desktop",
+    "noPreview": "No preview"
+  },
+  "shortcuts": {
+    "rows": {
+      "screenshot_area": {
+        "label": "Screenshot",
+        "hint": "Drag to select an area"
+      },
+      "screenshot_display": {
+        "label": "Full screen",
+        "hint": "Screenshot the whole screen"
+      },
+      "annotation": {
+        "label": "Draw",
+        "hint": "Pen on or off"
+      },
+      "pause": {
+        "label": "Pause",
+        "hint": "Pause or resume"
+      },
+      "mic": {
+        "label": "Mute mic",
+        "hint": "Silence or restore your mic"
+      },
+      "camera": {
+        "label": "Camera",
+        "hint": "Show or hide the bubble"
+      },
+      "clipboard_history": {
+        "label": "Clipboard",
+        "hint": "Open clipboard history"
+      }
+    },
+    "stopNeedsKey": "Start/stop needs a shortcut.",
+    "stopName": "Start or stop recording",
+    "fieldLabel": "{name} shortcut",
+    "fieldLabelSet": "{name} shortcut: {hotkey}",
+    "pressKeys": "Press the keys… (Esc to cancel)",
+    "clickToSet": "Click to set",
+    "clearLabel": "Clear shortcut",
+    "clear": "Clear",
+    "startStop": "Start / stop",
+    "worksAnywhere": "Works anywhere",
+    "unavailable": "This shortcut isn't available. Pick another key.",
+    "talk": {
+      "label": "Show",
+      "hint": "Words and recording",
+      "dictateLabel": "Dictate",
+      "dictateHint": "Words only",
+      "howTo": "Hold to talk. For hands-free, press twice or hold the key and press Space (Space does not work with Control, which keeps Control+Space). Esc cancels.",
+      "press": "Press one key… (Esc to cancel)",
+      "keys": {
+        "option": "⌥",
+        "right_option": "Right ⌥",
+        "control": "⌃",
+        "fn": "fn",
+        "right_shift": "Right ⇧",
+        "right_control": "Right Ctrl"
+      },
+      "keysWindows": {
+        "control": "Ctrl",
+        "right_control": "Right Ctrl",
+        "right_shift": "Right Shift"
+      },
+      "howToWindows": "Hold to dictate. For hands-free, press twice or hold the key and press Space (Space does not work with Ctrl, which keeps Ctrl+Space). Esc cancels. Dictate uses the transcription model from Settings, Transcription."
+    }
+  },
+  "effects": {
+    "title": "Effects",
+    "tabs": {
+      "backgrounds": "Backgrounds",
+      "frames": "Frames",
+      "camera": "Camera"
+    },
+    "imageTooLarge": "Choose a PNG or JPEG smaller than {mb} MB.",
+    "backgrounds": {
+      "none": "None",
+      "blur": "Blur",
+      "clear": "Clear",
+      "sunset": "Sunset",
+      "aurora": "Aurora",
+      "dunes": "Dunes",
+      "studio": "Studio",
+      "ink": "Ink",
+      "cream": "Cream"
+    },
+    "frames": {
+      "none": "None",
+      "coral": "Coral",
+      "white": "White",
+      "amber": "Amber",
+      "geometric": "Geometric",
+      "confetti": "Confetti",
+      "botanical": "Botanical"
+    },
+    "cameraOff": "Turn the camera on to see these live on your bubble.",
+    "unsupported": "Camera backgrounds are available on macOS and Windows.",
+    "topPicks": "Top Picks",
+    "colors": "Colors",
+    "popularAtWork": "Popular at work",
+    "addImage": "Add a background image",
+    "addImageHint": "Add a background image (PNG or JPEG, up to {mb} MB)",
+    "customImage": "Custom background image",
+    "cutOutNote": "Blur and every background after it cut you out of what is behind you, right on this {device}.",
+    "pickBackgroundFirst": "Pick a background first."
+  },
+  "windowSource": {
+    "hintWindow": "Just the window, even\nunder other windows",
+    "hintArea": "A fixed area based on\nthe window",
+    "noteWindow": "Records only this window, even under others. Camera and Flare stay out.",
+    "noteArea": "Records this area of the screen, with camera and Flare.",
+    "cameraNote": "Not in window-only recordings"
+  },
+  "recovery": {
+    "failed": "Couldn't recover this recording: {error}",
+    "offline": "You're offline. Connect to the internet and try Recover again."
+  },
+  "home": {
+    "localStage": {
+      "recording": "Recording locally…",
+      "transcribingWindows": "Transcribing through Clipy…",
+      "transcribingMac": "Transcribing on this Mac…",
+      "transcribingOnDevice": "Transcribing on this {device}…",
+      "selecting": "Picking key moments…",
+      "extracting": "Generating AREC…",
+      "readyCopied": "AREC ready · path copied",
+      "ready": "AREC ready",
+      "failed": "Local processing failed"
+    },
+    "recoveryAge": {
+      "minutes": "{minutes} min ago",
+      "hours": "{hours}h ago",
+      "days": "{days} days ago"
+    },
+    "recoveryExpiry": {
+      "hours": "{hours}h",
+      "days": "{days} days"
+    },
+    "source": {
+      "display": "Full screen",
+      "window": "Specific window",
+      "area": "Custom size",
+      "camera": "Camera only",
+      "select": "Select",
+      "displayHint": "Pick a display",
+      "areaHint": "Drag an area of your screen"
+    },
+    "permission": {
+      "screen": "macOS blocked screen recording for Clipy. If Screen Recording is already on for Clipy, remove Clipy from that list in System Settings, add it back, then reopen Clipy.",
+      "camera": "macOS blocked camera access for Clipy. Allow Clipy under Camera in System Settings, or turn the camera off for this recording.",
+      "microphone": "macOS blocked microphone access for Clipy. Allow Clipy under Microphone in System Settings, or turn the mic off for this recording."
+    },
+    "setupCard": {
+      "title": "Set up Clipy",
+      "body": "macOS needs to allow screen recording (and optionally your camera and microphone) before the first take. This happens in a separate window.",
+      "open": "Open setup"
+    },
+    "access": {
+      "title": "Change video access",
+      "public": "Public",
+      "restricted": "Restricted",
+      "private": "Private",
+      "anyone": "Anyone with the link",
+      "domains": "People on allowed domains",
+      "onlyMe": "Only me",
+      "allowedDomains": "Allowed domains",
+      "emailDomain": "Email domain",
+      "add": "Add",
+      "remove": "Remove {domain}"
+    },
+    "strip": {
+      "customized": "{label}, customized",
+      "effects": "Effects",
+      "notes": "Notes",
+      "library": "Library",
+      "localLibrary": "Local library",
+      "more": "More",
+      "label": "Recording options"
+    },
+    "summary": {
+      "region": "{width}×{height} region",
+      "dragRegion": "Drag on screen to choose a region",
+      "noWindow": "No window chosen yet",
+      "window": "Window",
+      "noDisplay": "No display chosen yet",
+      "display": "Display"
+    },
+    "shot": {
+      "uploaded": "Screenshot uploaded, link copied",
+      "copied": "Screenshot copied and saved to Pictures",
+      "saved": "Screenshot saved to Pictures",
+      "shareFailed": "Saved on this {device}, but sharing failed: {error}",
+      "closeEditorFirst": "Close the screenshot window first.",
+      "failed": "Screenshot failed: {error}",
+      "area": "Select an area",
+      "display": "Full screen",
+      "capturing": "Capturing…",
+      "shortcut": "Shortcut {keys}",
+      "showInFolder": "Show in folder",
+      "showInFinder": "Show in Finder",
+      "shortcutsHint": "The shortcuts work anywhere, even with Clipy closed. Change them in Settings → Preferences."
+    },
+    "camera": {
+      "permissionBubble": "Camera permission is needed for the webcam bubble. Enable Camera access for Clipy in System Settings.",
+      "noCamera": "No camera detected. Connect a camera (or open the MacBook lid) to use the bubble.",
+      "noCameraOnDevice": "No camera detected. Connect a camera to use the bubble.",
+      "failedToStart": "Camera failed to start: {error}",
+      "settingsUnavailable": "Camera settings unavailable: {error}",
+      "permissionList": "Camera permission is needed to use the webcam bubble. Enable Camera access for Clipy in System Settings.",
+      "listFailed": "Could not list camera devices: {error}",
+      "systemDefault": "System default camera",
+      "choose": "Choose a camera",
+      "turnOff": "Turn camera off",
+      "turnOn": "Turn camera on",
+      "menuLabel": "Camera",
+      "chooseConnected": "Choose a connected camera before recording.",
+      "notFound": "Could not find the selected camera. Reconnect it or choose another camera."
+    },
+    "mic": {
+      "off": "Microphone off",
+      "systemDefault": "System default microphone",
+      "systemDefaultMenu": "System default",
+      "systemDefaultNamed": "System default ({name})",
+      "choose": "Choose a microphone",
+      "turnOff": "Turn microphone off",
+      "turnOn": "Turn microphone on",
+      "menuLabel": "Microphone",
+      "disconnected": "{name} is disconnected. Using the system default until it is back."
+    },
+    "micPrompt": {
+      "title": "No working microphone",
+      "startWithoutMic": "Start without microphone",
+      "chooseMic": "Choose microphone",
+      "cancel": "Cancel",
+      "reasons": {
+        "off": "Your microphone is turned off. Start a silent take or choose a microphone first.",
+        "permissionDenied": "Microphone access is turned off in System Settings. Allow access to record your voice, or start without a microphone.",
+        "noDevice": "No microphone is connected. Connect one to record your voice, or start without a microphone.",
+        "deviceUnavailable": "{name} is unavailable. Reconnect it, choose another microphone, or start without one."
+      }
+    },
+    "upload": {
+      "failedSaved": "Upload failed. The recording file is saved on this Mac.",
+      "failedSavedError": "Upload failed: {error}. The recording file is saved on this Mac.",
+      "preparing": "Preparing upload",
+      "progress": "{uploaded} of {total}",
+      "liveStopped": "Live upload stopped. Your recording keeps capturing safely on this Mac.",
+      "liveStoppedError": "Live upload stopped: {error}. Your recording keeps capturing safely on this Mac.",
+      "failedNotLost": "Upload failed. The recording file is saved on this Mac and is not lost.",
+      "failedNotLostError": "Upload failed: {error}. The recording file is saved on this Mac and is not lost.",
+      "preparingStudio": "Preparing Studio",
+      "finishing": "Finishing up",
+      "uploading": "Uploading",
+      "studioOpens": "{status} · Studio opens automatically",
+      "creatingLink": "Creating your link, it opens in your browser",
+      "cancelUpload": "Cancel upload",
+      "cancel": "Cancel"
+    },
+    "toast": {
+      "openingStudio": "Opening Studio…",
+      "openingBrowser": "Opening in your browser · link copied",
+      "upToDate": "You're up to date ({version}).",
+      "recovered": "Recording recovered. Processing now."
+    },
+    "errors": {
+      "updateCheck": "Update check failed: {error}",
+      "openRecordings": "Could not open previous recordings: {error}",
+      "openUpgrade": "Could not open the upgrade page: {error}",
+      "installUpdate": "Update install failed: {error}",
+      "chooseSource": "Choose a source for the selected recording mode before starting.",
+      "discard": "Couldn't discard this recording: {error}"
+    },
+    "start": "Start recording",
+    "startLocal": "Start local recording",
+    "startWithCountdown": "{label} ({seconds}s)",
+    "starting": "Starting…",
+    "openSite": "Open clipy.online",
+    "openLocalProject": "Open the Clipy Local project",
+    "captureMode": "Capture mode",
+    "recordVideo": "Record video",
+    "takeScreenshot": "Take a screenshot",
+    "transcribe": "Transcribe",
+    "close": "Close",
+    "recovery": {
+      "pending": "Recording pending recovery",
+      "expand": "Expand",
+      "available": "Local recording available",
+      "body": "Clipy could not confirm this local copy was cleaned up. Recover it if the upload failed, or discard it if it is already in your library.",
+      "collapse": "Collapse",
+      "from": "Recording from {age}",
+      "sizeExpiry": "{size} · auto-deletes in {expiry}",
+      "recovering": "Recovering…",
+      "recover": "Recover",
+      "discard": "Discard"
+    },
+    "destination": {
+      "label": "Recording destination",
+      "cloud": "Cloud",
+      "cloudShort": "Share link",
+      "cloudHint": "Uploads while you record, then gives you a share link",
+      "local": "Local AI",
+      "localShort": "On this {device}",
+      "localHint": "Save video and AREC on this {device}",
+      "localEditionShort": "Saved on this {device}",
+      "localEditionHint": "Video, AREC and transcript are saved on this {device}",
+      "whatLocal": "What Local AI does",
+      "preferences": "Recording preferences"
+    },
+    "whatToRecord": "What to record",
+    "hoverWindow": "Hover over a window to select…",
+    "loadingSources": "Loading sources…",
+    "change": "Change",
+    "settings": "Settings",
+    "noWindows": "No visible windows are available. Open a window and try again.",
+    "olderMacos": {
+      "note": "The Clipy Mac app records the screen on macOS 13 (Ventura) or later. On this Mac, record with the Clipy Chrome extension or the web recorder at clipy.online.",
+      "noteLocal": "{app} records the screen on macOS 13 (Ventura) or later.",
+      "getExtension": "Get the extension"
+    },
+    "videoStays": "Video stays on this {device}",
+    "uploadsWhileRecording": "Uploads while you record, then gives you a link",
+    "open": "Open",
+    "startingIn": "Starting in",
+    "paused": "Paused",
+    "recording": "Recording",
+    "written": "{size} written",
+    "stopping": "Stopping...",
+    "stopRecording": "Stop Recording {elapsed}",
+    "dockHint": "The recording dock stays on the left of your capture. This button is a backup if the dock is hidden.",
+    "finalizing": "Finalizing",
+    "wrappingUp": "Wrapping up…",
+    "updateReady": "Clipy {version} is downloaded and ready.",
+    "restartNow": "Restart now",
+    "later": "Later",
+    "selectWindow": "Select window",
+    "hoverToSelect": "Hover over a window to select",
+    "escToCancel": "<key>ESC</key> to cancel",
+    "update": {
+      "required": "Update required",
+      "available": "Update available",
+      "outOfDate": "This version of Clipy ({version}) is out of date and can no longer record or upload. Update to continue.",
+      "ready": "Version <strong>{latest}</strong> is ready to install. You're currently on <strong>{current}</strong>. Clipy will download the update and relaunch.",
+      "unknown": "unknown",
+      "recordLocally": "Record locally",
+      "later": "Later",
+      "installing": "Installing…",
+      "install": "Install & Relaunch"
+    },
+    "account": {
+      "title": "Account",
+      "open": "Account: {email}",
+      "signedInOn": "Signed in on this {device}",
+      "recordings": "My recordings",
+      "editAccount": "Edit account",
+      "switchAccount": "Switch account",
+      "signOut": "Sign out",
+      "signingOut": "Signing out…",
+      "confirmTitle": "Sign out on this {device}?",
+      "confirmBody": "Your recordings stay in your library. The next person to sign in records to their own account.",
+      "cancel": "Cancel"
+    },
+    "meetingOffer": {
+      "call": "A {app} call started. Record it for meeting notes?",
+      "browser": "{app} is using your microphone. Record the call for meeting notes?",
+      "detail": "Clipy records your microphone and the call separately, then writes who said what, a summary, decisions and action items. No bot joins the call.",
+      "record": "Record",
+      "notNow": "Not now",
+      "accepted": "System audio is on. Choose what to share and press Record; Clipy stops when the {app} call ends."
+    },
+    "localPitch": {
+      "notNow": "Not now",
+      "cards": {
+        "shareTrial": {
+          "title": "Share it as a link",
+          "body": "Sign in to Clipy and any recording can become a link anyone can watch, with no signup to watch. Their AI agent reads the same link.",
+          "cta": "Start free trial",
+          "note": "{days}-day free trial, no card."
+        },
+        "lifetime": {
+          "title": "Clipy Pro, paid once",
+          "body": "One payment, Pro on every device for good.",
+          "cta": "Get lifetime"
+        }
+      }
+    }
+  },
+  "notes": {
+    "title": "Notes",
+    "smaller": "Smaller text",
+    "larger": "Larger text",
+    "hide": "Hide notes",
+    "placeholder": "Talking points, links, the thing you keep forgetting to mention…",
+    "privacyFooter": "Only you can see this. Never part of the recording."
+  },
+  "webcamControls": {
+    "small": "Small camera",
+    "medium": "Medium camera",
+    "large": "Large camera",
+    "label": "Camera",
+    "hidePreview": "Hide camera preview",
+    "hidePreviewHint": "Hide preview; camera keeps recording",
+    "turnOff": "Turn camera off",
+    "size": "Camera size"
+  },
+  "windowSelect": {
+    "select": "Select {app}",
+    "hint": "Hover over a window to select · Esc to cancel"
+  },
+  "stop": {
+    "micPaused": "Mic paused. Reconnect {device}",
+    "micSwitched": "Mic → {device}",
+    "noMicInput": "No mic input",
+    "coach": "Annotate · Turn on the pen, choose a color, then click and drag. Drawings fade together after two seconds without drawing. Esc returns to your screen.",
+    "discardConfirm": "Discard this recording?",
+    "discard": "Discard",
+    "keepRecording": "Keep recording",
+    "showControlsPaused": "Recording paused. Show recording controls",
+    "showControls": "Show recording controls",
+    "showControlsPausedTip": "Recording paused · Show the recording controls",
+    "showControlsTip": "Show the recording controls",
+    "cancelRecording": "Cancel recording",
+    "stopRecording": "Stop recording",
+    "cancelCountdown": "Cancel the countdown",
+    "stopLocal": "Stop & save locally",
+    "stopShare": "Stop & get your share link",
+    "resume": "Resume recording",
+    "pause": "Pause recording",
+    "discardRecording": "Discard recording",
+    "cancelNothingSaved": "Cancel, nothing is saved",
+    "discardNothingSaved": "Discard this recording, nothing is saved",
+    "hideNotes": "Hide notes",
+    "showNotes": "Show notes",
+    "hideNotesTip": "Hide your notes",
+    "showNotesTip": "Show your notes",
+    "stopAnnotating": "Stop annotating",
+    "annotate": "Annotate",
+    "stopAnnotatingTip": "Stop annotating · Esc returns to your screen",
+    "annotateTip": "Annotate · Click and drag to draw",
+    "cameraNotRecorded": "Camera is not recorded when only the window is recorded",
+    "hidePreview": "Hide camera preview",
+    "showPreview": "Show camera preview",
+    "turnCameraOff": "Turn camera off",
+    "turnCameraOn": "Turn camera on",
+    "cameraNotRecordedTip": "Only the window is recorded, so the camera isn't. Change it in Settings → Video & audio.",
+    "hidePreviewTip": "Hide preview; camera keeps recording",
+    "hideCameraTip": "Hide your camera from the recording",
+    "showCameraTip": "Show your camera in the recording",
+    "noMic": "No microphone in this recording",
+    "unmute": "Unmute microphone",
+    "mute": "Mute microphone",
+    "noMicTip": "No microphone is being recorded. Choose one before your next recording.",
+    "unmuteTip": "Unmute your microphone",
+    "muteTip": "Mute your microphone",
+    "hideControls": "Hide recording controls",
+    "hideControlsTip": "Hide these controls",
+    "pen": "Pen",
+    "penColor": "Pen color",
+    "colorPen": "{color} pen",
+    "penWidth": "Pen width",
+    "colors": {
+      "coral": "Coral",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple",
+      "white": "White"
+    },
+    "clearAnnotations": "Clear annotations",
+    "clear": "Clear",
+    "done": "Done"
+  },
+  "webcam": {
+    "effectUnavailable": "Camera background effect is unavailable. Choose Original to continue.",
+    "previewUnavailable": "Camera preview is unavailable. Turn the camera off and on again.",
+    "permission": "Camera permission is needed. Enable Camera access for Clipy in System Settings.",
+    "busy": "Camera is unavailable. Close other camera apps and try again.",
+    "notFound": "No matching camera was found. Reopen the picker or choose another camera.",
+    "failed": "Could not start webcam. Check System Settings > Privacy > Camera."
+  },
+  "areaSelect": {
+    "adjustHint": "Drag the corners to resize, drag inside to move. Enter to confirm, Esc to cancel",
+    "video": {
+      "title": "Custom size recording",
+      "hint": "Records exactly the size you draw. Esc cancels.",
+      "confirm": "Record this area"
+    },
+    "screenshot": {
+      "title": "Custom size screenshot",
+      "hint": "Captures exactly the size you draw. Esc cancels.",
+      "confirm": "Capture this area"
+    },
+    "drag": "Drag to select an area",
+    "cancel": "Cancel"
+  },
+  "viewer": {
+    "notOnMac": "This recording is not on this Mac.",
+    "notOnPC": "This recording is not on this PC.",
+    "notOnDevice": "This recording is not on this {device}.",
+    "loading": "Opening recording…",
+    "recordedFrom": "Recording from {date}",
+    "untitled": "Local recording",
+    "rename": "Rename",
+    "renameLabel": "Recording title",
+    "renamePlaceholder": "Name this recording",
+    "save": "Save",
+    "cancel": "Cancel",
+    "clicks": "{count, plural, one {# click} other {# clicks}}",
+    "onThisMac": "on this Mac",
+    "onThisPC": "on this PC",
+    "onThisDevice": "on this {device}",
+    "processingFailed": "Processing failed",
+    "preparing": "Preparing…",
+    "copied": "Copied",
+    "copyArecPath": "Copy AREC path",
+    "showInFinder": "Show in Finder",
+    "showInExplorer": "Show in Explorer",
+    "showInFolder": "Show in folder",
+    "autoOff": "Recordings won't open by themselves any more. The AREC path is still copied when one is ready. Turn the window back on in Settings → Preferences.",
+    "autoOpened": "Clipy opened this for you because the recording finished.",
+    "gotIt": "Got it",
+    "dontOpen": "Don't open automatically",
+    "keyMoments": "Key moments",
+    "transcript": "Transcript",
+    "copyTranscript": "Copy transcript",
+    "searchPlaceholder": "Search transcript…",
+    "searchLabel": "Search transcript",
+    "searchCount": "{current} of {total}",
+    "searchNoMatches": "No matches",
+    "previousMatch": "Previous match",
+    "nextMatch": "Next match",
+    "clearSearch": "Clear search",
+    "noSpeech": "No speech recognized.",
+    "transcribing": "Transcribing…",
+    "saveVideo": "Save video…",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "saveFailed": "Could not save",
+    "allRecordings": "All recordings",
+    "shortcuts": {
+      "buttonLabel": "Keyboard shortcuts",
+      "title": "Keyboard shortcuts",
+      "playPause": "Play or pause",
+      "skip5s": "Skip back or forward 5 s",
+      "moments": "Previous or next key moment",
+      "seekFocused": "Seek to focused moment or line",
+      "toggleHelp": "Show or hide shortcuts",
+      "keys": {
+        "space": "Space",
+        "enter": "Enter"
+      }
+    },
+    "meeting": {
+      "tab": "Meeting",
+      "recordingTab": "Moments and transcript",
+      "callIn": "Call in {app}",
+      "copy": "Copy notes",
+      "copied": "Copied",
+      "write": "Write notes",
+      "rewrite": "Write notes again",
+      "redoTranscript": "Redo transcript",
+      "transcribing": "Transcribing each side of the call on this computer…",
+      "voices": "Telling the voices on the call apart…",
+      "writing": "Writing notes…",
+      "failed": "The meeting transcript could not be made.",
+      "notes": "Meeting notes",
+      "done": "Done",
+      "playFrom": "Play from {time}",
+      "writtenBy": "Written by {writer} from the transcript. Check anything important against the recording.",
+      "speakers": "Speakers",
+      "you": "You",
+      "others": "Others",
+      "person": "Person {n}",
+      "rename": "Name this speaker",
+      "nameLabel": "Name for {speaker}",
+      "save": "Save",
+      "maybe": "({name}?)",
+      "notSplit": "Everyone on the call is shown as Others: the voice models were not available. They download when meeting notes are turned on.",
+      "transcript": "Who said what",
+      "noSpeech": "No speech was transcribed.",
+      "echoDropped": "{count, plural, one {# line} other {# lines}} heard through your speakers left out of your side."
+    }
+  },
+  "library": {
+    "title": "Local library",
+    "subtitle": "{count, plural, one {# recording} other {# recordings}} · {size} on this {device}",
+    "search": "Search recordings",
+    "untitled": "Recording from {date}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "status": {
+      "ready": "Ready",
+      "processing": "Processing",
+      "failed": "Needs attention",
+      "recording": "Recording"
+    },
+    "origin": {
+      "agent": "Recorded by an agent",
+      "talk": "Show take"
+    },
+    "kept": "Kept",
+    "moments": "{count, plural, one {# moment} other {# moments}}",
+    "actions": {
+      "copyArecPath": "Copy AREC path",
+      "copied": "Copied",
+      "saveVideo": "Save video…",
+      "saving": "Saving…",
+      "exportZip": "Export as ZIP…",
+      "exporting": "Exporting…",
+      "showInFinder": "Show in Finder",
+      "showInExplorer": "Show in Explorer",
+      "showInFolder": "Show in folder",
+      "keep": "Keep",
+      "stopKeeping": "Stop keeping",
+      "keepHint": "Kept recordings never clear by themselves.",
+      "retry": "Retry",
+      "delete": "Delete",
+      "confirmDelete": "Move this recording to the Trash?",
+      "confirmDeleteWindows": "Move this recording to the Recycle Bin?",
+      "moveToTrash": "Move to Trash",
+      "moveToRecycleBin": "Move to Recycle Bin",
+      "cancel": "Cancel"
+    },
+    "saved": "Saved {name}",
+    "player": {
+      "missing": "The video is no longer on this {device}.",
+      "loading": "Loading the recording…"
+    },
+    "keyMoments": {
+      "title": "Key moments",
+      "pending": "Picking key moments…",
+      "empty": "No key moments in this recording."
+    },
+    "transcript": {
+      "title": "Transcript",
+      "copy": "Copy transcript",
+      "pending": "Transcribing…",
+      "empty": "No speech recognized."
+    },
+    "agent": {
+      "title": "Give it to your AI agent",
+      "body": "Paste the path into Claude Code, Codex or Cursor. The agent reads the transcript, key moments and screenshots straight from this {device}."
+    },
+    "sendTo": {
+      "title": "Send it to someone",
+      "body": "Save video gives you one MP4 with a readable name. Save it to your Desktop, or straight into a OneDrive, Dropbox or Google Drive folder, then send it in Teams, Slack or email.",
+      "zip": "Export as ZIP keeps the AREC, screenshots and transcript together, so the other person's agent can read it too."
+    },
+    "generate": {
+      "title": "Generate",
+      "subtitle": "Turn this recording into a document you can send.",
+      "types": {
+        "sop": {
+          "label": "SOP",
+          "description": "A standard operating procedure your team can follow without watching the recording, with a screenshot for each step it shows."
+        },
+        "how_to_guide": {
+          "label": "How-to guide",
+          "description": "A step-by-step walkthrough with screenshots, written for someone doing this for the first time."
+        },
+        "bug_report": {
+          "label": "Bug report",
+          "description": "A filable bug report: what broke, steps to reproduce, and expected against actual behavior."
+        },
+        "qa_steps": {
+          "label": "QA steps",
+          "description": "A test plan with numbered steps and the expected result of each, ready for a tester to run."
+        },
+        "pr_description": {
+          "label": "PR description",
+          "description": "A pull-request description: what changed, why, and how the recording shows it working."
+        },
+        "code_doc": {
+          "label": "Code doc",
+          "description": "Technical documentation of the code, systems and behavior shown in the recording."
+        }
+      },
+      "generate": "Generate {label}",
+      "generating": "Writing your {label}…",
+      "regenerate": "Regenerate",
+      "generatedAt": "Generated {time}",
+      "copy": "Copy text",
+      "copied": "Copied",
+      "saveWord": "Save as Word…",
+      "saving": "Saving…",
+      "savePdf": "Save as PDF…",
+      "disclosure": "Sends the transcript, key-moment captions and clicked-element labels to Clipy to write the document. The video and screenshots stay on this {device}, and the document is saved next to the recording."
+    },
+    "processing": "Clipy is finishing this recording on your {device}. It stays here the whole time.",
+    "empty": {
+      "title": "No local recordings yet",
+      "body": "Switch the recorder to Local AI and record. Each recording shows up here with its transcript and key moments, and stays on this {device}."
+    },
+    "noMatch": "No recordings match “{query}”.",
+    "notFound": "This recording is no longer on this {device}.",
+    "cloud": {
+      "title": "Cloud library",
+      "open": "Open your cloud library",
+      "body": "Recordings you uploaded, on clipy.online",
+      "failed": "Could not open the browser. Go to clipy.online/videos."
+    }
+  },
+  "whatsNew": {
+    "features": {
+      "clipboard": {
+        "title": "Clipboard history",
+        "label": "Clipboard history",
+        "blurbMac": "Everything you copy, one shortcut away. It stays on this Mac and is never uploaded.",
+        "blurbWindows": "Everything you copy, one shortcut away. It stays on this PC and is never uploaded.",
+        "blurbLinux": "Everything you copy, one shortcut away. It stays on this computer and is never uploaded."
+      },
+      "window_recording": {
+        "title": "Record one window",
+        "label": "Record one window",
+        "blurbMac": "Clipy records only the window you pick, even when other windows cover it, and follows it when it moves.",
+        "blurbWindows": "Pick a window and Clipy records the area it covers."
+      },
+      "screenshot_style": {
+        "title": "Screenshot backgrounds and new markup tools",
+        "label": "Screenshot backgrounds",
+        "blurb": "Put a screenshot on a background with padding, rounded corners and a shadow, then point things out with callouts, emoji, a spotlight, a magnifier and blur."
+      },
+      "screenshot_markup": {
+        "title": "Annotate screenshots",
+        "label": "Screenshot markup",
+        "blurb": "Add arrows, boxes and text to a screenshot before you copy or share it."
+      },
+      "flare": {
+        "title": "Flare: hold Control to point",
+        "label": "Flare: hold Control",
+        "blurb": "While recording, hold Control and move the mouse to point at something. The trail fades when you let go, and your agent gets it as a key moment."
+      },
+      "pointer": {
+        "title": "Pointer: hold Control+Shift to point on a shared screen",
+        "label": "Pointer: hold Control+Shift",
+        "blurb": "Hold Control+Shift and move the mouse to point at something while you share your screen in Meet, Slack or Zoom. No recording needed, and the trail fades when you let go."
+      },
+      "draw": {
+        "title": "Draw on screen",
+        "label": "Draw on screen",
+        "blurb": "While recording, switch the pen on and drag to draw over anything on screen."
+      },
+      "custom_size": {
+        "title": "Record part of the screen",
+        "label": "Custom size",
+        "blurb": "Drag a box, resize it from any corner, and record just that area."
+      },
+      "local_ai": {
+        "title": "Local AI",
+        "label": "Local AI",
+        "blurbMac": "Keep a recording on this Mac. Your recording stays local, and Clipy writes the transcript and an AREC your agent can read.",
+        "blurbWindows": "Keep a recording on this PC. The video never leaves it; Clipy transcribes the audio with Deepgram.",
+        "blurbLinux": "Keep a recording on this computer. Your recording stays local, and Clipy writes the transcript and an AREC your agent can read."
+      },
+      "agent": {
+        "title": "Let your agent record",
+        "label": "Your agent records",
+        "blurb": "Claude Code, Codex or Cursor can start a Clipy recording, mark what it checked, and hand you the link as proof.",
+        "blurbLocal": "Claude Code, Codex or Cursor can start a Clipy Local recording with clipy --local, mark what it checked, and hand you the AREC path as proof."
+      }
+    },
+    "nav": "What's new",
+    "rail": {
+      "whatsNew": "What's new",
+      "version": "Clipy {version}",
+      "tryIt": "Try it yourself",
+      "new": "NEW",
+      "progress": "<strong>{tried} of {total}</strong> tried"
+    },
+    "done": "Done",
+    "next": "Next: {label}",
+    "tried": "Tried",
+    "notTried": "Not tried yet",
+    "overview": {
+      "updatedFrom": "Updated · {from} → {to}",
+      "updatedTo": "Updated to {version}",
+      "onVersion": "You're on {version}",
+      "latestVersion": "the latest version",
+      "titleNews": "What's new in Clipy",
+      "titleRecent": "Recently added to Clipy",
+      "bodyNews": "Each one takes about 20 seconds to try right here. Practising records nothing, and nothing is uploaded unless you choose to.",
+      "bodyRecent": "Nothing new since your last update. These are the latest additions, and everything Clipy can do is on the left.",
+      "tryIt": "Try it",
+      "allReleases": "All releases ↗",
+      "close": "Close",
+      "tryAll": "{count, plural, =1 {Try it} =2 {Try all two} =3 {Try all three} =4 {Try all four} =5 {Try all five} =6 {Try all six} =7 {Try all seven} =8 {Try all eight} other {Try all #}}",
+      "startTrying": "Start trying"
+    },
+    "page": {
+      "progress": "Try it · {index} of {total}",
+      "back": "Back",
+      "skip": "Skip"
+    },
+    "practice": {
+      "flareHow": "Hold <keys></keys> and circle the <b>Pay now</b> button above.",
+      "flareDone": "That was a Flare. It works the same in your next recording.",
+      "pointerHow": "Hold <keys></keys> and move the mouse anywhere on your screen.",
+      "pointerDone": "That was the pointer. Anyone watching your shared screen sees it.",
+      "pointerStep1": "Share your screen in Meet, Slack, Zoom or any other app. Clipy only needs to be running.",
+      "pointerStep2": "Hold Control+Shift and move the mouse. Let go and the trail fades.",
+      "pointerStep3Mac": "To keep it on without holding keys, choose Show Pointer in the Clipy menu in the menu bar. Press Esc to turn it off.",
+      "pointerStep3Windows": "To keep it on without holding keys, choose Show Pointer in the Clipy menu in the system tray. Press Esc to turn it off.",
+      "drawHow": "Pick a colour and drag over the card. While recording, <keys></keys> turns the pen on, or use the pen on the recording controls.",
+      "drawDone": "Nice. The pen works over any app while you record.",
+      "clipboardDone": "Clipboard history is working. It keeps the last {items, number} things you copied, for up to {days} days.",
+      "markupDone": "Done. Screenshots open here for marking up before they are copied.",
+      "styleHow": "In the screenshot window, press Background and pick a look. The new tools sit in the toolbar: Callout, Emoji, Spotlight, Magnifier and Color picker.",
+      "styleDone": "Nice. The background goes with the image when you copy or upload it.",
+      "windowStep1": "Open the recorder, choose Specific window as the source, then Select.",
+      "windowStep2Windows": "Click the window you want to record.",
+      "windowStep2Mac": "Click the window you want. Other windows can sit on top of it while you record.",
+      "startRecording": "Start recording.",
+      "windowDone": "You've recorded a window.",
+      "areaStep1": "Open the recorder, choose Custom size as the source, then Select.",
+      "areaStep2": "Drag a box, then drag its corners or edges to resize it.",
+      "areaStep3": "Press Enter or Record this area.",
+      "areaDone": "You've recorded part of the screen.",
+      "localStep1": "Open the recorder and click Local AI, just under the top bar.",
+      "localStep2Windows": "Record as usual. Your recording stays local; only the audio is sent for the transcript, then deleted.",
+      "localStep2Mac": "Record as usual. Your recording stays local.",
+      "localStep3": "When you stop, the video and its AREC stay on this {device}, ready for your agent.",
+      "localDone": "You've made a Local AI recording.",
+      "agentDone": "Your agent has recorded with Clipy.",
+      "frameNote": "Practice area · nothing is recorded",
+      "mock": {
+        "checkout": "Checkout",
+        "total": "Total",
+        "payNow": "Pay now"
+      },
+      "flareArea": "Flare practice area",
+      "held": "Held",
+      "holdMe": "Hold me",
+      "drawArea": "Drawing practice area",
+      "penColour": "Pen colour",
+      "clipboardSample": "Clipy keeps what you copy, one shortcut away.",
+      "clipboardNote": "Your history stays on this device",
+      "clipboardOff": "Clipboard history is off",
+      "clipboardOffBody": "Turn it on to keep what you copy. You can turn it off again in Settings, which also clears it.",
+      "clipboardTurnOn": "Turn on clipboard history",
+      "copyLine": "Copy this line:",
+      "copied": "Copied",
+      "copy": "Copy",
+      "pressToOpen": "Press <keys></keys> to open your history.",
+      "noShortcut": "Clipboard history has no shortcut. Set one in Settings → Preferences → Shortcuts.",
+      "pickEntry": "Pick an entry to paste it into the app you were in.",
+      "screenshotBusy": "A screenshot is already open for annotating.",
+      "screenshotFailed": "Screenshot failed: {error}",
+      "screenshotNote": "Nothing is uploaded unless you press Upload",
+      "screenshotNoteLocal": "Nothing leaves this computer",
+      "annotatingOff": "Annotating is switched off",
+      "annotatingOffBody": "Screenshots go straight to the clipboard. Turn on “Annotate before copying” to mark them up first.",
+      "annotatingTurnOn": "Turn on annotating",
+      "takeArea": "Take a screenshot of an area",
+      "withKeys": "with <keys></keys> or here:",
+      "waiting": "Waiting for you…",
+      "takeScreenshot": "Take a screenshot",
+      "drawArrow": "Draw an arrow or a box, or add text.",
+      "copyOrUpload": "Press Copy image to keep it on this {device}, or Upload if you want a share link.",
+      "openRecorder": "Open the recorder",
+      "ticksNote": "Ticks itself the first time you do it",
+      "cloud": "Cloud",
+      "localAi": "Local AI",
+      "startLocal": "Start local recording",
+      "start": "Start recording",
+      "nightCaption": "Local AI is on: the recorder turns dark",
+      "dayCaption": "Cloud and Local AI sit just under the top bar",
+      "agentNote": "Ticks itself when your agent first records",
+      "agentRun": "Run these once in a terminal. Use codex or cursor in place of claude for those agents.",
+      "agentRunLocal": "Install the CLI once, then your agent records through Clipy Local with --local. Nothing is uploaded and no account is needed.",
+      "agentThen": "Then ask your agent to verify a change and send proof through Clipy.",
+      "agentThenLocal": "Then ask your agent to verify a change and hand you the AREC path as proof.",
+      "howItWorks": "How it works ↗"
+    }
+  },
+  "onboarding": {
+    "steps": {
+      "welcome": "Welcome",
+      "signin": "Sign in",
+      "screen": "Screen recording",
+      "accessibility": "Accessibility",
+      "media": "Camera and mic",
+      "session": "Screen sharing",
+      "recordings": "Recordings",
+      "transcription": "Transcription",
+      "dictation": "Dictation",
+      "menuBar": "Menu bar",
+      "systemTray": "System tray",
+      "done": "All set"
+    },
+    "settingsName": {
+      "mac": "System Settings",
+      "windows": "Windows Settings",
+      "linux": "your system settings"
+    },
+    "sidebar": {
+      "label": "Setup steps",
+      "footnote": "About a minute. Everything here can be changed later in Settings."
+    },
+    "back": "Back",
+    "continue": "Continue",
+    "errors": {
+      "checkFailed": "Clipy couldn't check {settings}: {error}",
+      "checkNoAnswer": "Clipy couldn't check {settings}: no answer.",
+      "openSettingsFailed": "Could not open {settings}: {error}",
+      "restartFailed": "Could not restart Clipy: {error}",
+      "taskbarFailed": "Could not open Taskbar settings: {error}"
+    },
+    "welcome": {
+      "eyebrow": "Welcome to Clipy",
+      "title": "Record it once. Everyone can follow it, even your agents.",
+      "start": "Get started",
+      "body": "Record your screen, camera and voice, get a link the moment you stop, and hand the recording to Claude Code or Codex as readable context. Let's get you set up.",
+      "bodyLocal": "Record your screen, camera and voice. The video stays on this {device}, and Clipy writes a transcript and an AREC that AI agents like Claude Code, Codex or Cursor can read. Let's get you set up."
+    },
+    "signIn": {
+      "title": "Sign in to Clipy",
+      "titleSignedIn": "You're signed in",
+      "google": "Continue with Google",
+      "openAgain": "Open the browser again",
+      "signedInAs": "Signed in as <b>{email}</b>.",
+      "signedIn": "You're signed in.",
+      "waiting": "Finish signing in in your browser. This window moves on by itself.",
+      "body": "Your recordings, links and transcripts live in your Clipy account. We'll open your browser to sign in with Google, then bring you straight back here."
+    },
+    "screen": {
+      "title": "Let Clipy see your screen",
+      "body": "macOS asks for this once. Switch Clipy on under Screen & System Audio Recording. Clipy only captures while you are recording.",
+      "pane": "Screen & System Audio Recording",
+      "allow": "Allow screen recording",
+      "granted": "Screen recording is on"
+    },
+    "accessibility": {
+      "title": "Show where you click",
+      "body": "Accessibility lets Clipy mark your clicks and pointer in the recording, so viewers and agents can follow every step. Switch Clipy on under Accessibility.",
+      "pane": "Accessibility",
+      "allow": "Allow accessibility",
+      "granted": "Accessibility is on"
+    },
+    "permission": {
+      "opening": "Opening…",
+      "checkAgain": "Check again",
+      "openSettings": "Open {settings}",
+      "restart": "Restart Clipy",
+      "quitReopen": "Quit & Reopen",
+      "stale": "macOS lists Screen Recording as allowed but is still blocking capture. Switch Clipy off and back on in {settings}, then restart Clipy.",
+      "checking": "Checking with macOS that Clipy can see your screen…",
+      "unanswered": "macOS is not answering whether Clipy can see your screen. Restarting Clipy usually sorts this out, and setup picks up where you left off.",
+      "switchedOn": "Switched it on? macOS applies it after Clipy restarts. Setup picks up where you left off."
+    },
+    "media": {
+      "eyebrow": "Optional",
+      "title": "Want to be in your recordings?",
+      "skip": "Skip for now",
+      "body": "Add your face and voice so people hear the why, not just see the clicks. You can switch either one on or off from the recorder at any time.",
+      "camera": {
+        "title": "Camera",
+        "detail": "A bubble with your face, in any corner.",
+        "allow": "Allow camera"
+      },
+      "microphone": {
+        "title": "Microphone",
+        "detail": "Narrate as you go. Transcripts come free.",
+        "allow": "Allow microphone"
+      },
+      "allowed": "Allowed",
+      "on": "On",
+      "checking": "Checking…",
+      "allowLabel": "Allow {name}",
+      "openSettingsLabel": "Open settings for {name}"
+    },
+    "session": {
+      "kind": {
+        "x11": "X11 session",
+        "wayland": "Wayland session",
+        "unknown": "Session not detected"
+      },
+      "title": "Nothing to allow on Linux",
+      "titleWayland": "Your desktop asks before Clipy records",
+      "bodyX11": "You are on an <b>X11</b> session, so Clipy can record the screen, a window or an area you pick without asking for anything. It only captures while you record, and then it also notes your clicks and which kind of key you press (Ctrl, Shift or any other key), never what you type. Outside a recording it only checks the keys its shortcuts use: Ctrl, Shift and Escape for the pointer and pen, and your talk keys if you turn talk on.",
+      "bodyWayland": "You are on a <b>Wayland</b> session. Wayland lets no app read the screen by itself, so when you start a recording your desktop shows its own <b>Share your screen</b> dialog. Pick the screen or window there, and Clipy records it. Your desktop may remember that choice, so later recordings start without asking, until you take it back in your desktop's settings.",
+      "waylandClicks": "Recordings on Wayland may not show your clicks yet. Log in to an X11 session (\"Ubuntu on Xorg\", or \"Plasma (X11)\") to get click markers.",
+      "bodyUnknown": "Clipy could not tell which session this is. On <b>X11</b> it records the screen directly. On <b>Wayland</b> your desktop shows its own <b>Share your screen</b> dialog when a recording starts (it may remember your choice for later ones), and Clipy records what you pick there.",
+      "devices": "The microphone and camera need no permission on Linux. Turn them on in the recorder when you want them."
+    },
+    "transcription": {
+      "eyebrow": "Optional",
+      "title": "Transcription on this Mac",
+      "body": "Clipy is downloading {model}, its recommended transcription model ({size}). It runs on this Mac, so your audio never leaves it. Carry on with setup while it downloads.",
+      "bodyApple": "Clipy transcribes your recordings with Apple's built-in speech recognition, on this Mac. Your audio never leaves it.",
+      "starting": "Starting the download…",
+      "downloading": "Downloading, {percent}%",
+      "meanwhile": "Until it finishes, recordings and dictation keep using Apple's built-in speech recognition.",
+      "meanwhileCloud": "Until it finishes, Clipy cloud transcribes your recordings and dictation, so the audio goes to Clipy. Then Clipy switches to this model on your Mac by itself. To keep your audio on this Mac from the start, choose Apple's built-in instead.",
+      "ready": "Ready. Transcription uses {model}.",
+      "downloaded": "Downloaded. Choose it in Settings, Transcription, whenever you like.",
+      "waitingBusy": "Starts again when the recording ends.",
+      "waitingNetwork": "Waiting for Wi-Fi. Clipy does not download it over Personal Hotspot or in Low Data Mode.",
+      "waitingDisk": "Needs about {size} free. Free up some space, or download it later.",
+      "waitingRetry": "The download stopped. Clipy tries again in a moment.",
+      "declined": "Clipy uses Apple's built-in speech recognition. You can download {model} in Settings, Transcription, at any time.",
+      "otherChosen": "Transcription uses the model you chose in Settings, Transcription.",
+      "gaveUp": "The download did not finish. Try again here or in Settings, Transcription.",
+      "cancel": "Cancel",
+      "useApple": "Use Apple's built-in instead",
+      "downloadNow": "Download now"
+    },
+    "dictation": {
+      "eyebrow": "Optional",
+      "title": "Talk instead of typing",
+      "holdBefore": "Hold",
+      "holdAfter": "anywhere you type, talk, and let go. Clipy types what you said where your cursor is.",
+      "keyOff": "Pick a dictation key in Settings, Shortcuts, and talk instead of typing anywhere.",
+      "learnBody": "If Clipy mishears a name, fix it right there, then send it or click somewhere else. Clipy adds the word to your dictionary and shows a pop-up with Undo, so it is spelled right next time.",
+      "learnHint": "Uses Accessibility. Password fields are never read, and only the words you fixed are kept, in your dictionary, which is saved with your Clipy account when you are signed in.",
+      "modelWindows": "Clipy turns what you say into text on this PC, with a free model. It downloads by itself in the background a little after setup. Download it now so the key works straight away; Settings, Transcription has other models."
+    },
+    "find": {
+      "titleMenuBar": "Clipy lives in your menu bar",
+      "titleTray": "Clipy lives in your system tray",
+      "openTaskbar": "Open Taskbar settings",
+      "gotIt": "Got it",
+      "bodyMac": "Click the Clipy icon at the top of your screen to record. There is no window to keep open. Clipy waits up there until you need it.",
+      "bodyWindows": "Click the Clipy icon next to the clock to record. If it is not there, click the <key>^</key> arrow: Windows hides new icons there. Drag Clipy onto the taskbar, or switch it on in Taskbar settings so it always shows.",
+      "bodyLinux": "Click the Clipy icon in the top bar or the system tray, then choose <item>Open Clipy</item> to record. On GNOME, tray icons need the AppIndicator extension, which Ubuntu includes.",
+      "shortcut": "Once setup is done, start and stop from anywhere with"
+    },
+    "done": {
+      "title": "You're ready to record",
+      "titleBlocked": "Almost there",
+      "checking": "Checking…",
+      "opening": "Opening…",
+      "open": "Open the recorder",
+      "ready": "Your first recording is one click away. Stop, and the link is already on your clipboard.",
+      "readyLocal": "Your first recording is one click away. Stop, and the path to its AREC is already on your clipboard.",
+      "missing": "One required step still needs you. Fix it below and you're done.",
+      "waitingMac": "Waiting for macOS to confirm screen access.",
+      "waitingWindows": "Clipy couldn't read your Windows privacy settings yet.",
+      "rows": {
+        "signedIn": "Signed in",
+        "screen": "Screen recording",
+        "clicks": "Click tracking",
+        "camera": "Camera",
+        "microphone": "Microphone",
+        "session": "Screen sharing"
+      },
+      "off": "Off",
+      "needsOk": "Needs your OK",
+      "turnOn": "Turn on",
+      "fix": "Fix",
+      "screenUnconfirmed": "macOS has not confirmed screen access yet. If checking again does not help, restart Clipy; setup comes back afterwards.",
+      "windowsUnread": "Clipy couldn't read your Windows privacy settings. Check again, or restart Clipy if this keeps happening.",
+      "loginItem": "Open Clipy when I log in",
+      "approve": "(approve it in {settings})"
+    },
+    "visuals": {
+      "linkCopied": "Link copied",
+      "arecSaved": "AREC saved",
+      "agentRead": "Your agent read it",
+      "settings": {
+        "general": "General",
+        "appearance": "Appearance",
+        "privacy": "Privacy & Security",
+        "desktopDock": "Desktop & Dock",
+        "displays": "Displays"
+      },
+      "menu": {
+        "file": "File",
+        "edit": "Edit",
+        "view": "View"
+      },
+      "menuBarClock": "Tue 9:41",
+      "menuBarHint": "Your recorder opens right under the icon.",
+      "trayHint": "Windows tucks new icons behind <key>^</key>. Drag Clipy onto the taskbar to keep it one click away.",
+      "trayTime": "9:41 AM",
+      "trayDay": "Tuesday",
+      "linuxActivities": "Activities",
+      "linuxTrayHint": "On most Linux desktops a click on a tray icon opens its menu. Choose Open Clipy there.",
+      "shareTitle": "Share your screen",
+      "shareButton": "Share",
+      "startRecording": "Start recording",
+      "dictation": {
+        "before": "Ship the update to",
+        "heard": "clippy",
+        "fixed": "Clipy",
+        "after": " by Friday.",
+        "suggestion": "Added to your dictionary"
+      }
+    },
+    "recordings": {
+      "title": "Where should Clipy save recordings?",
+      "body": "Recordings are saved on this {device} while you record. Pick the drive with the most room; a recording needs {needs} free to start.",
+      "note": "You can change this any time in Settings, Video & audio."
+    }
+  },
+  "clipboard": {
+    "filters": {
+      "all": "All",
+      "text": "Text",
+      "images": "Images",
+      "favorites": "Favorites"
+    },
+    "elapsed": "{unit, select, now {now} m {{count}m} h {{count}h} other {{count}d}}",
+    "elapsedAgo": "{unit, select, now {now ago} m {{count}m ago} h {{count}h ago} other {{count}d ago}}",
+    "copiedAgo": "copied {unit, select, now {now ago} m {{count}m ago} h {{count}h ago} other {{count}d ago}}",
+    "imageLabel": "Image ({width}×{height})",
+    "kinds": {
+      "image": "Image",
+      "color": "Colour",
+      "link": "Link",
+      "email": "Email",
+      "code": "Code",
+      "text": "Text"
+    },
+    "lines": "{lines} lines",
+    "characters": "{count, plural, one {{chars} character} other {{chars} characters}}",
+    "preview": {
+      "empty": "Select an item to see it here.",
+      "favorite": "Favorite",
+      "paste": "Paste",
+      "copy": "Copy",
+      "edit": "Edit"
+    },
+    "search": "Search clipboard history",
+    "pasteLabel": "Paste (↵)",
+    "copyLabel": "Copy without pasting ({keys})",
+    "filterLabel": "Show",
+    "clearAll": "Clear all",
+    "clearAllTitle": "Favorites are kept",
+    "clearAllConfirm": "{count, plural, one {Delete # item} other {Delete # items}}",
+    "hint": "Opened with {hotkey}. Some apps use that key to paste as plain text. You can change it in Clipy Settings → Preferences → Shortcuts.",
+    "dismissHint": "Dismiss tip",
+    "headings": {
+      "favorites": "Favorites",
+      "recent": "Recent"
+    },
+    "editHint": "{keys} save · esc cancel",
+    "cancel": "Cancel",
+    "save": "Save",
+    "rowDelete": "Delete ({keys})",
+    "rowEdit": "Edit ({keys})",
+    "rowAddFavorite": "Add to Favorites ({keys})",
+    "rowRemoveFavorite": "Remove from Favorites ({keys})",
+    "menu": {
+      "paste": "Paste",
+      "copy": "Copy",
+      "addFavorite": "Add to Favorites",
+      "removeFavorite": "Remove from Favorites",
+      "edit": "Edit…",
+      "delete": "Delete"
+    },
+    "empty": {
+      "nothing": "Nothing copied yet. Copy some text or an image and it shows up here.",
+      "noFavorites": "No favorites yet. Star an item, or press {keys}, to keep it here for good.",
+      "noMatches": "No matches."
+    },
+    "footer": {
+      "paste": "paste",
+      "copy": "copy",
+      "star": "star",
+      "type": "type",
+      "close": "close",
+      "kept": "Kept on this {device} only"
+    }
+  },
+  "screenshotEditor": {
+    "openFailed": "Couldn't open this screenshot.",
+    "tryAgain": "Try again",
+    "nothingWaiting": "No screenshot is waiting to be annotated.",
+    "close": "Close",
+    "loadFailed": "Couldn't load this screenshot.",
+    "loading": "Loading",
+    "toolbar": {
+      "tools": "Annotation tools",
+      "color": "Annotation color",
+      "colorSwatch": "Color {color}",
+      "customColor": "Custom color",
+      "strokeWeight": "Stroke weight",
+      "stroke": "{weight} stroke",
+      "background": "Background",
+      "backgroundTitle": "Background, padding, corners and shadow",
+      "undo": "Undo",
+      "undoTitle": "Undo ({keys})",
+      "redo": "Redo",
+      "redoTitle": "Redo ({keys})",
+      "clear": "Remove all annotations"
+    },
+    "canvas": "Screenshot annotation canvas",
+    "textPlaceholder": "Type, then {keys}",
+    "picked": "Picked {color}",
+    "resetCrop": "Reset crop",
+    "resetCuts": "Reset cuts",
+    "delete": "Delete",
+    "deleting": "Deleting…",
+    "deleteTitle": "Delete this screenshot without copying it",
+    "copy": "Copy image",
+    "copying": "Copying…",
+    "copyTitle": "Copy the image to the clipboard ({keys})",
+    "upload": "Upload",
+    "uploading": "Uploading…",
+    "updateLink": "Update link",
+    "updating": "Updating…",
+    "signInToUpload": "Sign in to Clipy to upload screenshots",
+    "uploadTitle": "Upload to Clipy and copy the share link{shortcut}",
+    "updateTitle": "Update the image behind this screenshot's link{shortcut}",
+    "result": {
+      "linkUpdated": "Link updated and copied to clipboard",
+      "linkCopied": "Screenshot link copied to clipboard",
+      "uploadFailedCopied": "Upload failed. The image was copied instead.",
+      "uploadFailed": "Upload failed",
+      "copied": "Screenshot copied to clipboard",
+      "notCopied": "Screenshot saved, but it couldn't be copied to the clipboard",
+      "openInBrowser": "Open in browser",
+      "showInExplorer": "Show in Explorer",
+      "showInFinder": "Show in Finder",
+      "showInFolder": "Show in folder",
+      "dismiss": "Dismiss"
+    },
+    "hints": {
+      "crop": "Drag the area to keep. The crop applies when you copy or upload.",
+      "cut": "Drag down across rows or sideways across columns to cut that strip out and join the rest when you copy or upload. Click a strip to keep it after all."
+    }
+  },
+  "dictationPill": {
+    "listening": "Clipy is listening",
+    "working": "Clipy is writing your words"
+  },
+  "transcribe": {
+    "intro": "Everything you say with Dictate or Show is kept here, on this {device} only.",
+    "clearAll": "Clear all",
+    "confirmClear": "Clear all?",
+    "copy": "Copy",
+    "copied": "Copied",
+    "delete": "Delete",
+    "more": "Show more",
+    "less": "Show less",
+    "kinds": {
+      "dictate": "Dictate",
+      "show": "Show"
+    },
+    "ago": "{unit, select, now {just now} m {{count}m ago} h {{count}h ago} other {{count}d ago}}",
+    "empty": "Nothing yet. Hold {key} and talk, then let go. Your words are pasted where you were typing and kept here.",
+    "emptyOff": "Nothing yet. Set a Dictate key in Settings, Shortcuts, then hold it and talk.",
+    "failed": "Could not do that: {error}"
+  },
+  "pasteFallback": {
+    "title": {
+      "dictate": "Your dictation",
+      "show": "Your words for the agent"
+    },
+    "reasons": {
+      "clipboardFailed": "Clipy could not put this on the clipboard. Copy it here.",
+      "noAccessibility": "Turn on Clipy in System Settings, Privacy & Security, Accessibility to paste automatically.",
+      "noAccessibilityLinux": "Clipy cannot paste into this app for you. It is on your clipboard: press Ctrl+V.",
+      "notPasted": "Clipy could not paste this. It is on your clipboard.",
+      "intoClipy": "Clipy was in front, so this may not have been pasted where you wanted.",
+      "appChanged": "You switched apps, so this may not have been pasted where you wanted.",
+      "noTextField": "No text field was selected, so this may not have been pasted."
+    },
+    "copy": "Copy",
+    "copied": "Copied",
+    "close": "Close",
+    "saved": "Also kept in Clipy, Transcribe"
+  },
+  "modelNotice": {
+    "eyebrow": "Transcription",
+    "downloadingTitle": "Downloading {model}",
+    "downloadingBody": "Clipy's recommended transcription model ({size}). It runs on this Mac, so your audio never leaves it.",
+    "downloadingBodyWindows": "Clipy's recommended transcription model ({size}). It runs on this {device}, so your audio never leaves it.",
+    "meanwhile": "Until it finishes, Clipy keeps using Apple's built-in speech recognition.",
+    "meanwhileOnline": "Until it finishes, Clipy keeps transcribing online.",
+    "percent": "{percent}%",
+    "pausedBusy": "Paused while you record. It picks up again afterwards.",
+    "pausedNetwork": "Paused until you are back on Wi-Fi.",
+    "pausedDisk": "Paused. It needs about {size} free.",
+    "retrying": "The download stopped. Clipy tries again in a moment.",
+    "finished": "Transcription now uses {model} on this Mac. Change in Settings.",
+    "finishedWindows": "Transcription now uses {model} on this {device}. Change in Settings.",
+    "cancel": "Cancel",
+    "hide": "Hide",
+    "dismiss": "Dismiss"
+  },
+  "learnedToast": {
+    "title": "Added to your dictionary",
+    "undone": "Removed from your dictionary",
+    "undoneNote": "Clipy won't add these again.",
+    "replaces": "replaces “{spelling}”",
+    "more": "and {count, plural, one {# more word} other {# more words}}",
+    "where": "Spelled your way from now on.",
+    "undo": "Undo",
+    "close": "Close"
+  },
+  "cursorTrail": {
+    "offCapture": "This screen is not being recorded. Clipy is recording another display."
+  },
+  "cloudUpload": {
+    "upload": "Upload to Clipy",
+    "uploading": "Uploading… {percent}%",
+    "uploadingIndeterminate": "Uploading…",
+    "cancel": "Cancel",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "open": "Open on Clipy",
+    "openShort": "Open",
+    "uploaded": "On Clipy",
+    "notSealed": "Available once the recording has finished saving.",
+    "hint": "Adds this recording to your Clipy library and copies a share link. The copy on this {device} stays.",
+    "title": "Share a link",
+    "body": "Adds this recording to your Clipy library with a share link. Anyone with the link can watch, no signup needed. Clipy transcribes it, writes a summary and picks the key moments. The video and its click and pointer data go to Clipy; the copy on this {device} stays as it is."
+  },
+  "recordingsLocation": {
+    "title": "Save recordings to",
+    "subtitle": "New recordings go here. Recordings you already made stay where they are and keep showing in your library.",
+    "loading": "Loading…",
+    "folder": "Chosen folder",
+    "defaultTag": "Default",
+    "change": "Change",
+    "changeLabel": "Change where recordings are saved",
+    "driveFree": "{name}, {free} free",
+    "driveLow": "{name}, {free} free, low on space",
+    "driveChosen": "{name}, {free} free (in use)",
+    "chooseFolder": "Choose a folder…",
+    "useDefault": "Use Clipy's own folder",
+    "reveal": "Show in {app}",
+    "freeOf": "{free} free of {total}",
+    "free": "{free} free",
+    "lowHint": "A recording needs {needs} free to start.",
+    "recommended": "Recommended",
+    "lowTag": "Low on space",
+    "folderLine": "Folder:",
+    "folderChosen": "Your folder:",
+    "chooseAnother": "Choose another folder…",
+    "fullTitle": "Not enough space to record here.",
+    "fullTitleOn": "Not enough space on {name} to record.",
+    "fullBody": "Only {free} is free there, and a recording needs {needs}.",
+    "betterHas": "{name} has {free} free.",
+    "saveTo": "Save to {name} instead",
+    "dismiss": "Not now",
+    "movedTitle": "Recordings now save here:",
+    "movedBody": "{path}. Press Start again to record.",
+    "ok": "OK"
+  }
+}

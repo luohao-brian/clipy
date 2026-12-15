@@ -1,0 +1,52 @@
+{
+  "name": "clipy",
+  "description": "Clipy plugins for Claude Code. Show your AI agent your screen, or let it watch any video: YouTube, Loom, X or a file on your machine.",
+  "owner": {
+    "name": "Clipy",
+    "url": "https://clipy.online"
+  },
+  "plugins": [
+    {
+      "name": "watch",
+      "source": "./plugins/watch",
+      "description": "/watch a YouTube video, a Loom link, an X (Twitter) post or a local video file, then ask about it. Answers cite timestamps.",
+      "category": "productivity",
+      "tags": [
+        "video",
+        "youtube",
+        "loom",
+        "x",
+        "twitter",
+        "transcript",
+        "arec"
+      ]
+    },
+    {
+      "name": "record",
+      "source": "./plugins/record",
+      "description": "/record your screen and talk Claude through it. Claude reads the recording (transcript, key moments, screenshots) and gets to work. Stays on your computer, Mac or Windows.",
+      "category": "productivity",
+      "tags": [
+        "screen-recording",
+        "record",
+        "video",
+        "transcript",
+        "arec"
+      ]
+    },
+    {
+      "name": "clipy-record",
+      "source": "./plugins/clipy-record",
+      "description": "A Record button above the prompt. Show Claude your screen and talk it through, press stop, and Claude reads the recording and gets to work.",
+      "category": "productivity",
+      "tags": [
+        "screen-recording",
+        "record",
+        "screen-recorder",
+        "video",
+        "transcript",
+        "arec"
+      ]
+    }
+  ]
+}
