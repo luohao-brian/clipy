@@ -23,12 +23,14 @@ export interface TranscriptSegment {
 export type LocalModel = "english-fast" | "multilingual";
 
 export type TranscriptionConfig =
+  | { kind: "ark-agent-plan" | "ark-api"; apiKey: string; model: string }
   | { kind: "none" }
   | { kind: "local"; model: LocalModel }
   | { kind: "openai-compatible"; baseUrl: string; apiKey: string; model: string }
   | { kind: "deepgram" | "assemblyai" | "elevenlabs" | "gemini" | "revai"; apiKey: string; model?: string };
 
 export interface TranscribeResult {
+  words?: TranscriptSegment[];
   segments: TranscriptSegment[];
   engine: string;
   language?: string;

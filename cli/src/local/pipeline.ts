@@ -20,7 +20,8 @@
  * transcript (labelled as narration) and each one also gets a key moment and
  * a frame, so an agent sees what the driver pointed out.
  */
-import { mkdir, rename, stat, writeFile } from "node:fs/promises";
+import { checkImport, type StorageMode } from "./storage.js";
+import { lstat, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import {
   describePlannerError,
@@ -83,6 +84,7 @@ export interface ClickElement {
 }
 
 export interface ProcessOptions {
+  storageMode?: StorageMode;
   /** Output folder; created when missing. */
   dir: string;
   /** The recorded or imported video. Placed at `<dir>/recording.mp4`. */
@@ -117,6 +119,9 @@ export interface ProcessOptions {
 }
 
 export interface ProcessResult {
+  storageMode: StorageMode;
+  videoRetained: boolean;
+  storageWarning: string | null;
   dir: string;
   arecPath: string;
   durationMs: number;
@@ -308,6 +313,9 @@ function hostOf(baseUrl: string): string {
 
 function transcriptionWhere(config: TranscriptionConfig): string | null {
   switch (config.kind) {
+    case "ark-api":
+    case "ark-agent-plan":
+      return "openspeech.bytedance.com";
     case "none":
     case "local":
       return null;
@@ -371,6 +379,7 @@ export async function processRecording(options: ProcessOptions): Promise<Process
   const created = now();
   const recordingId = basename(dir);
   const video = join(dir, "recording.mp4");
+  const storageMode = options.storageMode ?? "full";
   const arecPath = join(dir, "recording.arec");
   const warnings: string[] = [];
   const checkAbort = () => {
@@ -411,6 +420,8 @@ export async function processRecording(options: ProcessOptions): Promise<Process
   const metadata: Record<string, unknown> = {
     recording_id: recordingId,
     edition: "clipy-cli",
+    storageMode,
+    videoRetained: true,
     mode: "local",
     compiler: options.compiler ?? "clipy --local",
     ...(options.recordingKind ? { recordingKind: options.recordingKind } : {}),
@@ -460,6 +471,7 @@ export async function processRecording(options: ProcessOptions): Promise<Process
     const narration = options.narration ?? [];
     await setStatus("transcribing", options.transcript ? "Reading the supplied transcript" : "Transcribing");
     let transcribed = false;
+    let silent = false;
     // Set before the request goes out: a provider that received the audio and
     // then failed, or a take cancelled mid-request, must still disclose it.
     let audioSent = false;
@@ -482,7 +494,9 @@ export async function processRecording(options: ProcessOptions): Promise<Process
       }
       try {
         const result = await options.deps.transcribe(video, options.config.transcription, { signal });
-        transcribed = true;
+        if (result.engine === "silence") { audioSent = false; silent = true; }
+        if (result.words?.length) await writeJson(join(dir, "speech-words.json"), result.words);
+        transcribed = result.engine !== "silence";
         transcriptOut = { engine: engineLabel(result), language: result.language, segments: result.segments, gaps: result.gaps };
       } catch (error) {
         checkAbort();
@@ -562,10 +576,7 @@ export async function processRecording(options: ProcessOptions): Promise<Process
               label: "rules on this machine (Flare highlights, pen drawings, clicks, pointer rests)",
               note: `The model provider (${modelName}) failed (${modelFallback}), so moments come from rules only and spoken references were not selected. Run the import again to retry.`,
             }
-          : {
-              label: "rules on this machine (Flare highlights, pen drawings, clicks, pointer rests)",
-              note: "Spoken references were not selected: no model provider is configured. Run clipy local setup --model-provider to add one.",
-            };
+          : { label: "rules on this machine (Flare highlights, pen drawings, clicks, pointer rests)" };
     metadata.planner = { used: planner, model: modelName, fallback: modelFallback };
 
     const fromNotes = narrationMoments(narration, planned, durationMs);
@@ -616,9 +627,49 @@ export async function processRecording(options: ProcessOptions): Promise<Process
     }
     await writeJson(join(dir, "metadata.json"), metadata);
     await writeArec();
-    await setStatus("ready", "Ready");
+    let storageWarning: string | null = null;
+    if (storageMode === "light") {
+      try {
+        if (options.moveVideo || options.origin?.kind !== "import" || doc.state !== "complete" ||
+            warnings.length || modelFallback || doc.captureGaps.length || frames.length !== moments.length ||
+            (!doc.transcript.noAudio && !silent && (!spoken.length || transcriptOut.gaps.length))) {
+          throw new Error("处理不完整");
+        }
+        const copy = await checkImport(dir, options.videoPath, frames, ffmpeg, renderLocalArec(doc), signal);
+        doc.lightweight = true;
+        metadata.videoRetained = false;
+        metadata.sourceVideoBytes = copy.size;
+        delete metadata.mediaType;
+        await writeArec();
+        await writeJson(join(dir, "metadata.json"), metadata);
+        if (await readFile(arecPath, "utf8") !== renderLocalArec(doc)) throw new Error("AREC 校验失败");
+        await setStatus("ready", "轻量模式");
+        const final = await lstat(video);
+        if (!final.isFile() || final.dev !== copy.dev || final.ino !== copy.ino || final.size !== copy.size)
+          throw new Error("视频副本已变化");
+        checkAbort();
+        await unlink(video);
+      } catch (e) {
+        doc.lightweight = false;
+        metadata.videoRetained = true;
+        metadata.mediaType = "video/mp4";
+        delete metadata.sourceVideoBytes;
+        storageWarning = "已保留导入副本（" + (e instanceof Error ? e.message : "校验未通过") + "）";
+        metadata.storageWarning = storageWarning;
+        warnings.push(storageWarning);
+        await writeArec();
+        await writeJson(join(dir, "metadata.json"), metadata);
+        checkAbort();
+        await setStatus("ready", storageWarning);
+      }
+    } else {
+      await setStatus("ready", "完整模式");
+    }
 
     return {
+      storageMode,
+      videoRetained: !doc.lightweight,
+      storageWarning,
       dir,
       arecPath,
       durationMs,

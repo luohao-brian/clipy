@@ -56,7 +56,7 @@ const STOP_TIMEOUT_MS = 200_000;
 const LOCAL_STOP_TIMEOUT_MS = 330_000;
 
 export const LOCAL_APP_HINT =
-  "Open Clipy Local (build it from the open-source Clipy repository), or record with the CLI's own recorder: clipy record --local --max 60";
+  "请打开已安装的 Clipy Local";
 
 const LOCAL_TAKES_UPDATE_HINT =
   "Update Clipy from https://clipy.online/download to record local takes with it";
@@ -80,7 +80,6 @@ function appSupportDir(platform: NodeJS.Platform = process.platform): string {
 
 export function bridgeFilePath(edition: BridgeEdition = "cloud", platform: NodeJS.Platform = process.platform): string {
   if (edition === "local") {
-    if (process.env.CLIPY_LOCAL_BRIDGE_FILE?.trim()) return process.env.CLIPY_LOCAL_BRIDGE_FILE;
     return join(appSupportDir(platform), "Clipy Local", "agent-bridge.json");
   }
   if (process.env.CLIPY_BRIDGE_FILE?.trim()) return process.env.CLIPY_BRIDGE_FILE;
@@ -147,105 +146,9 @@ function pidAlive(pid: number): boolean {
  *  diagnostic one-liner (file path, pid + liveness, appVersion, and an update
  *  hint when the app looks too old) so an agent hitting a dead end can see what
  *  was actually found and self-correct. */
-export function readBridgeInfo(edition: BridgeEdition = "cloud"): BridgeInfo {
-  if (edition === "local") return readLocalTakeBridgeInfo();
-  const path = bridgeFilePath();
-  if (!desktopAppPlatform() && !process.env.CLIPY_BRIDGE_FILE) {
-    throw new BridgeUnavailableError(
-      "--source mac-screen records through the Clipy desktop app, which runs on macOS and Windows.",
-    );
-  }
-  let raw: string;
-  try {
-    raw = readFileSync(path, "utf8");
-  } catch {
-    throw new BridgeUnavailableError(
-      `the Clipy app is not running: no agent bridge file at ${path}. ` +
-        `Open Clipy (or install it from https://clipy.online/download). ` +
-        `If Clipy IS running, ${UPDATE_HINT}.`,
-      "not_running",
-    );
-  }
-  let info: BridgeInfo;
-  try {
-    info = JSON.parse(raw) as BridgeInfo;
-  } catch {
-    throw new BridgeUnavailableError(
-      `agent bridge file at ${path} is corrupt (unparseable JSON) — restart the Clipy app`,
-    );
-  }
-  if (!info.socketPath || !info.token || typeof info.pid !== "number") {
-    const seen = info.appVersion ? ` (file reports appVersion ${info.appVersion})` : "";
-    throw new BridgeUnavailableError(
-      `agent bridge file at ${path} is incomplete — missing socketPath/token/pid${seen}. ` +
-        `Restart the Clipy app.`,
-    );
-  }
-  if (!pidAlive(info.pid)) {
-    // A dead pid whose file also reports a pre-bridge version is the classic
-    // "app predates the agent bridge" shape: an older Clipy is running under a
-    // different pid and can't rewrite this file (it has no bridge code), so a
-    // fresh launch never clears the stale artifact. Say so, don't just say
-    // "restart".
-    if (bridgeAppOutdated(info.appVersion)) {
-      throw new BridgeUnavailableError(
-        `stale agent bridge at ${path} (pid ${info.pid} is dead, file appVersion ${info.appVersion}). ` +
-          `Your installed Clipy app likely predates the agent bridge (needs ${MIN_BRIDGE_APP_VERSION}+) — ` +
-          `update via https://clipy.online/download.`,
-      );
-    }
-    throw new BridgeUnavailableError(
-      `stale agent bridge at ${path}: pid ${info.pid} is not running (dead)` +
-        `${info.appVersion ? `, appVersion ${info.appVersion}` : ""} — the Clipy app has quit. ` +
-        `Open Clipy and try again.`,
-      "not_running",
-    );
-  }
-  if (info.edition === "local") {
-    // Clipy Local never writes this path; only a CLIPY_BRIDGE_FILE pointed at
-    // its file gets here. Its takes stay on this computer, so say --local.
-    throw new BridgeUnavailableError(
-      `the agent bridge at ${path} is Clipy Local's, which keeps recordings on this computer and never uploads. Add --local.`,
-    );
-  }
-  // localTake is decided by the caller, never read from the file.
-  return { ...info, edition: "cloud", localTake: false };
-}
-
-/**
- * The app for a `--local` take: Clipy Local when it is running, otherwise the
- * official app when it can keep a take on this computer. An official app that
- * cannot (before bridge protocol 4) is never used, since it would upload.
- */
-function readLocalTakeBridgeInfo(): BridgeInfo {
-  let localError: BridgeUnavailableError;
-  try {
-    return readLocalBridgeInfo();
-  } catch (e) {
-    if (!(e instanceof BridgeUnavailableError)) throw e;
-    localError = e;
-  }
-  if (!bridgeApplicable("cloud")) throw localError;
-  let official: BridgeInfo;
-  try {
-    official = readBridgeInfo("cloud");
-  } catch (e) {
-    if (!(e instanceof BridgeUnavailableError)) throw e;
-    if (e.reason === "not_running") {
-      throw new BridgeUnavailableError(
-        `Neither the Clipy app nor Clipy Local is running. Open Clipy (or install it from https://clipy.online/download) and try again. (${localError.message})`,
-        "not_running",
-      );
-    }
-    // The official app is there but cannot be used (too old, a broken file): say why.
-    throw new BridgeUnavailableError(`${localError.message} The Clipy app cannot record this take: ${e.message}`);
-  }
-  if (official.localTakes !== true) {
-    throw new BridgeUnavailableError(
-      `${localError.message} The Clipy app${official.appVersion ? ` (v${official.appVersion})` : ""} is running but cannot keep a recording on this computer. ${LOCAL_TAKES_UPDATE_HINT}.`,
-    );
-  }
-  return { ...official, localTake: true };
+export function readBridgeInfo(edition: BridgeEdition = "local"): BridgeInfo {
+  if (edition !== "local") throw new BridgeUnavailableError("只允许 Clipy Local。");
+  return readLocalBridgeInfo();
 }
 
 /** readBridgeInfo for Clipy Local: its own discovery file, never the official app's. */
@@ -271,7 +174,7 @@ function readLocalBridgeInfo(): BridgeInfo {
   if (!info.socketPath || !info.token || typeof info.pid !== "number") {
     throw new BridgeUnavailableError(`the agent bridge file at ${path} is incomplete (missing socketPath, token or pid). Restart Clipy Local.`);
   }
-  if (info.edition !== "local") {
+  if (info.edition !== "local" || info.socketPath !== join(appSupportDir(), "online.clipy.local", "agent-bridge.sock")) {
     // Never drive an app that uploads from a --local command.
     throw new BridgeUnavailableError(
       `the agent bridge at ${path} is not Clipy Local's (edition ${info.edition ?? "cloud"}), and --local never records through an app that uploads. ${LOCAL_APP_HINT}.`,

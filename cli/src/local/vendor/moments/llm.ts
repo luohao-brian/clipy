@@ -186,7 +186,13 @@ export async function chatJSON<T = unknown>(opts: ChatOptions): Promise<{ parsed
     fetch(url, { method: "POST", redirect: "manual", signal: opts.signal, headers, body: JSON.stringify(request) });
   let request: Record<string, unknown> = {
     model: provider.model,
-    messages: opts.messages.map((message) => ({ ...message })),
+    // GLM 5.3 Flash on Agent Plan rejects an explicit thinking switch.
+    ...(/^(doubao-seed-|deepseek-v4-)/.test(provider.model) ||
+        (provider.model === "glm-5-3-flash-260828" && provider.baseUrl.endsWith("/api/v3"))
+      ? { thinking: { type: "disabled" } } : {}),
+    messages: opts.messages.map((message) => message.role === "system"
+      ? { ...message, content: message.content + "\n用简体中文填写 reason 和所有面向用户的说明，保持 JSON 字段名与结构不变。" }
+      : { ...message }),
     temperature: opts.temperature,
     max_tokens: opts.maxTokens,
     response_format: scope.useObjectSchema ? OBJECT_SCHEMA_FORMAT : { type: "json_object" },
