@@ -5,12 +5,21 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "sync": "node scripts/sync-from-monorepo.mjs",
+    "sync": "python3 tools/upstream.py sync",
     "build": "pnpm -r run build",
-    "test": "pnpm -r run test && node scripts/plugin-pins.test.mjs && node --test scripts/plugin-marketplace.test.mjs && node --test scripts/gen-gemini-watch.test.mjs && node scripts/gen-gemini-watch.mjs --check && node scripts/workflow-pins.test.mjs && node --test scripts/contributor-certificate.test.mjs",
+    "test": "pnpm -r run test && pnpm run test:plugins && pnpm run test:workflows && pnpm run test:maintenance",
     "typecheck": "pnpm -r run typecheck",
     "test:plugins": "node scripts/plugin-pins.test.mjs && node --test scripts/plugin-marketplace.test.mjs && node --test scripts/gen-gemini-watch.test.mjs && node scripts/gen-gemini-watch.mjs --check",
-    "test:workflows": "node scripts/workflow-pins.test.mjs && node --test scripts/contributor-certificate.test.mjs"
+    "test:workflows": "node scripts/workflow-pins.test.mjs",
+    "sync:packages": "node scripts/sync-from-monorepo.mjs",
+    "assets": "python3 tools/upstream.py assets",
+    "setup:local": "npm run assets && (cd desktop && pnpm install --frozen-lockfile) && npm --prefix cli ci --ignore-scripts --no-audit --no-fund",
+    "build:desktop": "npm run assets && cd desktop && pnpm run tauri:build",
+    "build:cli": "npm --prefix cli run build",
+    "build:local": "npm run build:desktop && npm run build:cli",
+    "test:maintenance": "python3 -B -m unittest discover -s tools -v",
+    "test:local": "npm run assets && (cd desktop && pnpm test) && npm --prefix cli test && npm run test:plugins && npm run test:maintenance",
+    "privacy": "python3 tools/privacy.py audit"
   },
   "packageManager": "pnpm@10.18.0",
   "devDependencies": {

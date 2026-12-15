@@ -1,0 +1,46 @@
+name: Verify Clipy Local
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install checksum-verified Gitleaks
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl --fail --show-error --silent --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o gitleaks.tgz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum --check
+          mkdir clipy-check
+          tar -xzf gitleaks.tgz -C clipy-check gitleaks
+          echo "$RUNNER_TEMP/clipy-check" >> "$GITHUB_PATH"
+      - name: Inspect text files and the complete public commit history
+        run: |
+          python3 -B tools/privacy.py audit
+          python3 -B tools/privacy.py staged
+      - name: Test privacy and dual-upstream merges
+        run: python3 -B -m unittest discover -s tools -v
+      - name: Reproduce the pinned community snapshot and assets
+        run: |
+          python3 -B tools/upstream.py verify
+          python3 -B tools/upstream.py assets
+          test -z "$(git status --porcelain)"
+      - name: Verify local skill and plugin commands
+        run: |
+          node scripts/workflow-pins.test.mjs
+          node scripts/plugin-pins.test.mjs
+          node --test scripts/plugin-marketplace.test.mjs scripts/gen-gemini-watch.test.mjs
+          node scripts/gen-gemini-watch.mjs --check
