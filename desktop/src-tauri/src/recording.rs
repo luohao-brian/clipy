@@ -936,6 +936,7 @@ impl RecordingController {
         capture_source: Option<CaptureSourceMetadataDto>,
         mode: crate::types::RecordingMode,
         countdown_seconds: u32,
+        storage: Option<crate::local::storage::Mode>,
     ) -> Result<RecordingId> {
         // Mutual exclusion with restart-to-update: hold the gate through
         // the Idle→Countdown transition so an update install can never
@@ -1052,7 +1053,7 @@ impl RecordingController {
             };
             restrict_recording_folders(&top, &dir);
         }
-        let file_path = if mode == crate::types::RecordingMode::Local {
+        let (file_path, ark_feed) = if mode == crate::types::RecordingMode::Local {
             // The take's folder exists from here on. A start refused below
             // (no disk space, the previous take still processing) must not
             // leave it behind empty: the library never lists a folder with
@@ -1076,13 +1077,13 @@ impl RecordingController {
                     }
                 }
                 ensure_recording_disk_space(&dir)?;
-                crate::local::start(app, dir.clone(), true)
+                crate::local::start(app, dir.clone(), true, storage.unwrap_or_else(|| crate::local::storage::current(app)))
             })();
-            remove_take_folder_on_error(&dir, started)?;
-            dir.join("recording.mp4")
+            let feed = remove_take_folder_on_error(&dir, started)?;
+            (dir.join("recording.mp4"), feed)
         } else {
             ensure_recording_disk_space(&dir)?;
-            dir.join(format!("{recording_id}.mp4"))
+            (dir.join(format!("{recording_id}.mp4")), None)
         };
 
         self.set_phase(app, RecordingPhase::Countdown, Some(recording_id.clone()));
@@ -1130,6 +1131,8 @@ impl RecordingController {
             capture_source.map(CaptureSourceMetadataDto::normalized),
             &self.state,
             mode,
+            #[cfg(target_os = "macos")]
+            ark_feed,
         )
         .await;
 
@@ -1464,7 +1467,7 @@ impl RecordingController {
                 duration_ms,
             };
             let dir = metadata.file_path.parent().context("local directory")?;
-            let result = crate::local::finish(dir, &metadata);
+            let result = crate::local::finish_capture(dir, &metadata, mic_input_missing);
             if let Err(handoff_error) = &result {
                 if let Err(error) = crate::local::record_handoff_failure(dir, handoff_error) {
                     tracing::warn!("local handoff diagnostic could not be saved: {error:#}");
@@ -4635,6 +4638,7 @@ async fn start_capture<R: Runtime>(
     capture_source: Option<CaptureSourceMetadataDto>,
     state: &Arc<Mutex<RecordingStateDto>>,
     mode: crate::types::RecordingMode,
+    ark_feed: Option<clipy_local_stt::providers::agent_plan::live::Feed>,
 ) -> Result<()> {
     const FPS: u32 = 30;
     let webcam_for_activation = webcam.clone();
@@ -4936,6 +4940,7 @@ async fn start_capture<R: Runtime>(
         let mut audio_mixer = LiveAudioMixer::new(audio_sources)?
             .with_noise_suppression(pump_reduce_noise)
             .with_meeting_tracks(pump_meeting_tracks);
+        audio_mixer.ark_feed = ark_feed;
 
         let mut video_frames: u64 = 0;
         let mut system_audio_chunks: u64 = 0;
@@ -5347,6 +5352,8 @@ async fn start_capture<R: Runtime>(
         } else {
             mixed_audio_frames += audio_mixer.flush(&mut encoder, &mut mixed_audio_signal)?;
         }
+        // Let the final ASR packet overlap MP4 finalization.
+        drop(audio_mixer.ark_feed.take());
         tracing::info!(
             video_frames,
             system_audio_chunks,
@@ -6298,8 +6305,59 @@ impl AudioSignalStats {
     }
 }
 
+/// Drive the real mixer, encoder and speech tap without a speaker or microphone.
+/// Video is supplied separately so both sides of an A/B run use identical bytes.
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) fn replay_mix(
+    path: &std::path::Path,
+    pcm: &[f32],
+    feed: clipy_local_stt::providers::agent_plan::live::Feed,
+    mut observe: impl FnMut(u128),
+) -> Result<Instant> {
+    ffmpeg::init()?;
+    let mut mixer = LiveAudioMixer::new(["mic", "system_audio"])?;
+    mixer.ark_feed = Some(feed);
+    let mut encoder = Mp4Encoder::open(path, EncoderConfig {
+        width: 960, height: 540, fps: 25, video_bitrate_bps: 1_000_000,
+    })?;
+    let mut stats = AudioSignalStats::default();
+    let mut start = Instant::now();
+    for (n, samples) in pcm.chunks(960).enumerate() {
+        if n == 300 && std::env::var_os("CLIPY_LOCAL_TEST_PAUSE").is_some() {
+            let pause = Duration::from_secs(6);
+            std::thread::sleep(pause);
+            start += pause;
+        }
+        let elapsed = Duration::from_millis((n as u64 + 1) * 20);
+        std::thread::sleep(elapsed.saturating_sub(start.elapsed()));
+        for source in ["mic", "system_audio"] {
+            let mut frame = ffmpeg::frame::Audio::new(
+                ffmpeg::format::Sample::F32(ffmpeg::format::sample::Type::Planar),
+                samples.len(),
+                ffmpeg::ChannelLayout::STEREO,
+            );
+            frame.set_rate(SAMPLE_RATE as u32);
+            frame.set_pts(Some((n * 960) as i64));
+            for channel in 0..2 {
+                let out = frame.plane_mut::<f32>(channel);
+                if source == "mic" { out.copy_from_slice(samples); } else { out.fill(0.0); }
+            }
+            mixer.push(frame, source)?;
+            mixer.drain_ready(&mut encoder, &mut stats)?;
+        }
+        observe(start.elapsed().as_millis());
+    }
+    let stop = Instant::now();
+    mixer.flush_through(&mut encoder, &mut stats, pcm.len() as i64)?;
+    drop(mixer.ark_feed.take());
+    encoder.finish()?;
+    assert_eq!(mixer.dropped_stale_frames, 0);
+    Ok(stop)
+}
+
 #[cfg(target_os = "macos")]
 struct LiveAudioMixer {
+    ark_feed: Option<clipy_local_stt::providers::agent_plan::live::Feed>,
     buffer_start_pts: Option<i64>,
     last_emitted_end_pts: i64,
     sources: Vec<AudioSourceProgress>,
@@ -6385,6 +6443,7 @@ impl LiveAudioMixer {
             });
         }
         Ok(Self {
+            ark_feed: None,
             buffer_start_pts: None,
             last_emitted_end_pts: 0,
             sources,
@@ -6767,7 +6826,7 @@ impl LiveAudioMixer {
         // not wait for the model to read the sealed file again.
         let live = crate::local::live_stt::is_active();
         let ahead = crate::local::model_ahead::is_active();
-        if live || ahead {
+        if live || ahead || self.ark_feed.is_some() {
             if let Some(pts) = frame.pts() {
                 let left = frame.plane::<f32>(0);
                 let right = frame.plane::<f32>(1);
@@ -6777,6 +6836,10 @@ impl LiveAudioMixer {
                     .map(|(l, r)| (l + r) * 0.5)
                     .collect();
                 let pts = pts.max(0) as u64;
+                // The same muted, denoised mix that is about to be encoded.
+                if let Some(feed) = &mut self.ark_feed {
+                    feed.push(&mono, pts);
+                }
                 if live {
                     let recording_ms = pts * 1000 / SAMPLE_RATE as u64;
                     crate::local::live_stt::push(&mono, SAMPLE_RATE as u32, 1, recording_ms);

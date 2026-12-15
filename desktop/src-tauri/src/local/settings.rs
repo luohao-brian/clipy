@@ -1,41 +1,12 @@
-//! Local edition settings commands, the Rust half of
-//! `src/edition-local/settings-api.ts`: `get_local_settings`,
-//! `save_local_settings`, `local_model_status`, `download_local_model` (plus
-//! `cancel_local_model_download`) and the `local-model-progress` event.
-//!
-//! On Windows the chosen model also downloads by itself
-//! ([`spawn_model_setup`]): a fresh install starts it a few seconds after
-//! launch, so the first recording can be transcribed, and a take that ends
-//! before it finishes waits for it (`edition::transcribe`). Cancelling that
-//! download or removing the model turns it off for good; Download in
-//! Settings turns it back on.
-//!
-//! Linux uses the same downloads, but only when the user asks for a model in
-//! Settings: nothing downloads by itself at launch or for a take.
-//!
-//! Built only without the `cloud` feature. The validation and the shapes are
-//! in `clipy_local_edition::settings`, tested there; this file is the I/O:
-//! the preset, model names and base URL go to `settings.json` under
-//! `local_edition`, keys go to the owner-only `local-keys.json` in the app
-//! data folder through `keychain.rs`. No key is ever returned, logged or put
-//! in an error.
-
-// The official app uses only the settings and keys (own-key transcription).
-
-use std::path::PathBuf;
-
+//! Use the same Ark profile for the recorder and bridge.
 use clipy_local_edition::settings::{
-    apply_save, to_dto, transcription_plan, KeyFile, LocalModelId, LocalModelStatusDto,
-    LocalSettingsDto, Platform, SaveLocalSettingsRequest, StoredSettings, TranscriptionPlan,
-    STORE_KEY,
+    to_dto, transcription_plan, KeyFile, LocalModelId, LocalModelStatusDto,
+    LocalSettingsDto, Platform, StoredSettings, TranscriptionPlan,
 };
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Runtime};
 use tauri_plugin_store::StoreExt;
 
 use crate::commands::SETTINGS_STORE;
-
-/// The key file, beside `session.json` in the app data folder.
-const KEY_FILE: &str = "local-keys.json";
 
 /// `settings.json` key: the user turned the automatic model download off
 /// (cancelled a download, or removed a model).
@@ -52,11 +23,7 @@ pub(crate) const PLATFORM: Platform = Platform::current();
 
 /// What `settings.json` holds, or the defaults.
 pub(crate) fn load_settings<R: Runtime>(app: &AppHandle<R>) -> StoredSettings {
-    let value = app
-        .store(SETTINGS_STORE)
-        .ok()
-        .and_then(|store| store.get(STORE_KEY));
-    StoredSettings::from_value(value.as_ref(), PLATFORM)
+    crate::agent_plan::settings(app)
 }
 
 /// Linux Dictate (`talk.rs`): the model Clipy Local's transcription
@@ -81,65 +48,15 @@ pub(crate) fn local_dictation_model<R: Runtime>(
     }
 }
 
-fn key_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    app.path().app_data_dir().ok().map(|dir| dir.join(KEY_FILE))
-}
-
-/// The key file. Unreadable reads as empty: the user is asked again.
-pub(crate) fn load_keys<R: Runtime>(app: &AppHandle<R>) -> KeyFile {
-    let bytes = key_path(app).and_then(|path| crate::keychain::load(&path).ok().flatten());
-    KeyFile::from_bytes(bytes.as_deref())
-}
-
-fn save_keys<R: Runtime>(app: &AppHandle<R>, keys: &KeyFile) -> Result<(), String> {
-    let path = key_path(app).ok_or_else(|| "Could not find the app data folder.".to_string())?;
-    let result = if keys.is_empty() {
-        crate::keychain::clear(&path)
-    } else {
-        crate::keychain::save(&path, &keys.to_bytes())
-    };
-    result.map_err(|_| "Could not save the key file.".to_string())
+pub(crate) fn load_keys(settings: &StoredSettings) -> KeyFile {
+    crate::agent_plan::keys(settings)
 }
 
 #[tauri::command]
 pub fn get_local_settings(app: AppHandle) -> Result<LocalSettingsDto, String> {
-    Ok(to_dto(&load_settings(&app), &load_keys(&app)))
+    let settings=load_settings(&app);
+    Ok(to_dto(&settings, &load_keys(&settings)))
 }
-
-#[tauri::command]
-pub fn save_local_settings(
-    app: AppHandle,
-    settings: SaveLocalSettingsRequest,
-) -> Result<LocalSettingsDto, String> {
-    let _one_at_a_time = SAVE.lock();
-    let current = load_settings(&app);
-    let keys = load_keys(&app);
-    let (next, next_keys) = apply_save(&current, &keys, &settings, PLATFORM)?;
-    // Keys first: a key saved for settings that then fail to save is bound
-    // to a preset and URL that are not stored, so it is never used.
-    if next_keys != keys {
-        save_keys(&app, &next_keys)?;
-    }
-    let store = app
-        .store(SETTINGS_STORE)
-        .map_err(|_| "Could not open the settings file.".to_string())?;
-    store.set(STORE_KEY, next.to_value());
-    store
-        .save()
-        .map_err(|_| "Could not save the settings file.".to_string())?;
-    Ok(to_dto(&next, &next_keys))
-}
-
-/// Whether the official app offers Clipy transcription here.
-
-/// `settings.json` key, Mac: whether this install started on Clipy cloud.
-/// Written once, the first time the choice is read: true while setup has not
-/// been finished (a new install), false for an install that finished setup
-/// before the cloud-first rule.
-
-/// Windows and Linux: a speech model the user picked. Their built-in choice
-/// ("Clipy (online)") is stored by default and is no choice against Clipy
-/// cloud.
 
 /// What the unset "Transcribe with" choice depends on.
 #[allow(dead_code)]
@@ -287,7 +204,7 @@ fn first_run_model_for_language<R: Runtime>(app: &AppHandle<R>) {
     let Ok(store) = app.store(SETTINGS_STORE) else {
         return;
     };
-    if store.get(STORE_KEY).is_some() {
+    if store.get(clipy_local_edition::settings::STORE_KEY).is_some() {
         return;
     }
     let locale = super::system_language();
@@ -297,7 +214,7 @@ fn first_run_model_for_language<R: Runtime>(app: &AppHandle<R>) {
         return;
     }
     settings.transcription.local_model = Some(model);
-    store.set(STORE_KEY, settings.to_value());
+    store.set(clipy_local_edition::settings::STORE_KEY, settings.to_value());
     if store.save().is_err() {
         tracing::warn!("could not save the first-run transcription model");
     } else {

@@ -350,6 +350,8 @@ fn external_stop_error() -> Option<String> {
 
 #[derive(Deserialize)]
 struct BridgeRequest {
+    #[serde(default, rename = "storageMode")]
+    storage_mode: Option<crate::local::storage::Mode>,
     token: String,
     cmd: String,
     #[serde(default)]
@@ -714,6 +716,8 @@ fn cmd_status(app: &AppHandle) -> String {
         "protocolVersion": PROTOCOL_VERSION,
         "edition": EDITION,
         "localTakes": true,
+        "storageMode": crate::local::storage::current(app),
+        "processing": crate::local::processing(app),
         "platform": std::env::consts::OS,
         "phase": format!("{:?}", dto.phase),
         "signedIn": auth.bearer_token().is_some(),
@@ -757,6 +761,7 @@ async fn cmd_start(app: &AppHandle, req: BridgeRequest) -> String {
         return err_json("start_failed", &message);
     }
     let mode = agent_mode(req.local);
+    let storage = req.storage_mode.unwrap_or_else(|| crate::local::storage::current(app));
     let bearer = match agent_bearer(app, mode) {
         Ok(token) => token,
         Err(err) => return err,
@@ -823,6 +828,7 @@ async fn cmd_start(app: &AppHandle, req: BridgeRequest) -> String {
             None,
             mode,
             0,
+            Some(storage),
         )
         .await
     {
@@ -929,6 +935,7 @@ async fn cmd_start(app: &AppHandle, req: BridgeRequest) -> String {
     if mode == RecordingMode::Local {
         // Always echoed for a Local take: the CLI aborts a start without it.
         started["local"] = serde_json::Value::Bool(true);
+        started["storageMode"] = serde_json::json!(storage);
         if let Ok(dir) = crate::local::directory(app, &recording_id_str) {
             // `stop` hands the AREC to the agent, so the finished take leaves
             // the clipboard and the screen alone.
@@ -1126,6 +1133,9 @@ async fn finish_local_session<R: Runtime>(
     let auto_stopped = !matches!(cause, StopCause::Agent);
     let rec = app.state::<RecordingController>();
     let dir = crate::local::directory(app, &session.recording_id)?;
+    if matches!(cause, StopCause::SourceEnded(_)) {
+        let _ = std::fs::write(dir.join("capture-interrupted"), b"source ended");
+    }
 
     // Written before stop(): processing reads it after transcription, which
     // waits for the metadata.json that stop() writes. A failed write costs the
@@ -1139,6 +1149,7 @@ async fn finish_local_session<R: Runtime>(
         .collect();
     if !notes.is_empty() {
         if let Err(err) = crate::local::save_agent_marks(&dir, &notes) {
+            let _ = std::fs::write(dir.join("capture-interrupted"), b"marks unavailable");
             tracing::warn!("agent marks could not be saved for local processing: {err:#}");
         }
     }
@@ -1158,7 +1169,8 @@ async fn finish_local_session<R: Runtime>(
 
     let deadline = Instant::now() + std::time::Duration::from_secs(LOCAL_PROCESSING_WAIT_SECS);
     let timed_out = loop {
-        if crate::local::read_status(&dir).is_some_and(|s| local_take_settled(&s.stage)) {
+        if crate::local::read_status(&dir).is_some_and(|s| local_take_settled(&s.stage))
+            && !crate::local::is_recording_processing(app, &dir) {
             break false;
         }
         if Instant::now() >= deadline {
@@ -1219,6 +1231,11 @@ fn local_stop_result(
         "autoStopped": auto_stopped,
         "sizeBytes": size_bytes,
     });
+    let meta = crate::local::viewer::read_json(&dir.join("metadata.json"));
+    result["storageMode"] = meta["storageMode"].clone();
+    result["videoRetained"] = serde_json::json!(dir.join("recording.mp4").is_file());
+    result["storageWarning"] = meta["storageWarning"].clone();
+    result["bundleBytes"] = serde_json::json!(crate::local::dir_bytes(dir));
     if timed_out {
         result["timedOut"] = serde_json::Value::Bool(true);
     }

@@ -268,13 +268,11 @@ fn required_permissions_ready(
     screen_recording: PermissionStatusDto,
     accessibility: PermissionStatusDto,
 ) -> bool {
-    matches!(
-        (screen_recording, accessibility),
-        (
-            PermissionStatusDto::Granted | PermissionStatusDto::NotNeeded,
-            PermissionStatusDto::Granted | PermissionStatusDto::NotNeeded
-        )
-    )
+    // ScreenCaptureKit can record without AX. Keep the real AX status for
+    // features such as reading click labels and pasting dictation.
+    use PermissionStatusDto::{Granted, NotNeeded};
+    matches!(screen_recording, Granted | NotNeeded)
+        && (!crate::edition::CLOUD || matches!(accessibility, Granted | NotNeeded))
 }
 
 #[cfg(target_os = "macos")]
@@ -362,23 +360,14 @@ mod desktop_permission_tests {
     use super::{required_permissions_ready, PermissionStatusDto};
 
     #[test]
-    fn recording_is_blocked_until_both_required_permissions_are_granted() {
-        assert!(!required_permissions_ready(
-            PermissionStatusDto::Granted,
-            PermissionStatusDto::NotDetermined,
-        ));
-        assert!(!required_permissions_ready(
-            PermissionStatusDto::Denied,
-            PermissionStatusDto::Granted,
-        ));
-    }
-
-    #[test]
-    fn optional_permissions_do_not_affect_recording_readiness() {
-        assert!(required_permissions_ready(
-            PermissionStatusDto::Granted,
-            PermissionStatusDto::Granted,
-        ));
+    fn local_capture_only_needs_screen_permission() {
+        use PermissionStatusDto::*;
+        for ax in [Granted, Denied, NotDetermined, NotNeeded] {
+            assert!(required_permissions_ready(Granted, ax));
+            assert!(required_permissions_ready(NotNeeded, ax));
+            assert!(!required_permissions_ready(Denied, ax));
+            assert!(!required_permissions_ready(NotDetermined, ax));
+        }
     }
 }
 
@@ -482,14 +471,16 @@ pub async fn request_desktop_permission(permission: String) -> Result<bool, Stri
 
 #[cfg(not(target_os = "linux"))]
 #[tauri::command]
-pub fn request_desktop_permission(permission: String) -> Result<bool, String> {
+pub async fn request_desktop_permission(permission: String) -> Result<bool, String> {
     #[cfg(target_os = "macos")]
     {
         use cidre::{av, ax};
 
         match permission.as_str() {
             "screen" => Ok(scap_screencapturekit::request_permission()),
-            "accessibility" => Ok(ax::is_process_trusted_with_prompt(true)),
+            // The explicit settings button opens the AX pane itself. A
+            // prompting query here would launch a second system dialog.
+            "accessibility" => Ok(ax::is_process_trusted()),
             "microphone" => {
                 ensure_media_permission(av::MediaType::audio(), "microphone")?;
                 Ok(true)
@@ -4693,6 +4684,7 @@ pub async fn start_recording(
             capture_source_metadata,
             resolved_mode,
             countdown_seconds.unwrap_or(DEFAULT_COUNTDOWN_SECONDS),
+            None,
         )
         .await
         .map_err(|e| StartRecordingError::from_anyhow(&e))?;
@@ -4715,11 +4707,23 @@ pub async fn start_recording(
     Ok(recording_id)
 }
 
+// On macOS cpal's input_devices() calls supported_input_configs(), which
+// creates an input AudioUnit. Even listing devices can trigger a TCC prompt.
+// Only a deliberate request (e.g. Start with mic) may ask for access.
+#[cfg(target_os = "macos")]
+fn microphone_preview_allowed() -> Result<bool, String> {
+    Ok(av_permission_status(cidre::av::MediaType::audio())? == PermissionStatusDto::Granted)
+}
+
 /// Enumerate input devices for the pre-record audio picker. Returns
 /// cpal device names — feed the chosen `id` back via
 /// `start_recording.audio.mic_device_id`.
 #[tauri::command]
 pub async fn list_audio_input_devices() -> Result<Vec<AudioDeviceDto>, String> {
+    #[cfg(target_os = "macos")]
+    if !microphone_preview_allowed()? {
+        return Ok(Vec::new());
+    }
     #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         Err(crate::unsupported_on_this_platform("Audio capture"))
@@ -4816,6 +4820,10 @@ pub async fn check_microphone_input(
 #[tauri::command]
 pub fn start_mic_monitor(app: AppHandle, device_id: Option<String>) -> Result<u64, String> {
     crate::capture::ensure_supported()?;
+    #[cfg(target_os = "macos")]
+    if !microphone_preview_allowed()? {
+        return Err("permission_denied: microphone".into());
+    }
     Ok(crate::mic_monitor::start(app, device_id))
 }
 

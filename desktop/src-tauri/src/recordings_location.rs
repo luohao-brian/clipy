@@ -116,9 +116,26 @@ fn ordered_bases(stored: &Stored, default: &Path) -> Vec<PathBuf> {
     bases
 }
 
+// An installation can pin its initial library outside the checkout. The
+// explicit setting (including "use application data") always wins.
+fn default_library(home: &Path, profile: Option<&Path>) -> PathBuf {
+    profile
+        .and_then(|dir| std::fs::read(dir.join("default-library.json")).ok())
+        .and_then(|bytes| serde_json::from_slice::<Stored>(&bytes).ok())
+        .and_then(|stored| stored.folder)
+        .filter(|folder| folder.is_absolute())
+        .unwrap_or_else(|| home.join("Movies/Clipy"))
+}
+
 fn load<R: Runtime>(app: &AppHandle<R>) -> Stored {
     let value = app.store(SETTINGS_STORE).ok().and_then(|store| store.get(STORE_KEY));
-    Stored::from_value(value.as_ref())
+    let mut stored = Stored::from_value(value.as_ref());
+    if value.is_none() {
+        if let Ok(home) = app.path().home_dir() {
+            stored.folder = Some(default_library(&home, app_data(app).ok().as_deref()));
+        }
+    }
+    stored
 }
 
 fn save<R: Runtime>(app: &AppHandle<R>, stored: &Stored) -> Result<()> {
@@ -712,6 +729,22 @@ fn linux_mounts(table: &str, home: Option<&Path>) -> Vec<(PathBuf, String)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn default_library_respects_local_override_and_rejects_relative_paths() {
+        let home = std::env::temp_dir();
+        let dir = home.join(format!("clipy-root-test-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let config = dir.join("default-library.json");
+        assert_eq!(super::default_library(&home, None), home.join("Movies/Clipy"));
+        std::fs::write(&config, r#"{"folder":"relative"}"#).unwrap();
+        assert_eq!(super::default_library(&home, Some(&dir)), home.join("Movies/Clipy"));
+        let value = serde_json::json!({ "folder": dir });
+        std::fs::write(&config, value.to_string()).unwrap();
+        assert_eq!(super::default_library(&home, Some(&dir)), dir);
+        std::fs::remove_file(config).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
     use super::*;
 
     fn p(path: &str) -> PathBuf {

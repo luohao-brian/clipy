@@ -1257,7 +1257,7 @@ pub fn is_enabled(app: &AppHandle) -> bool {
         .ok()
         .and_then(|store| store.get(ENABLED_KEY))
         .and_then(|value| value.as_bool())
-        .unwrap_or(true)
+        .unwrap_or(false)
 }
 
 pub fn init(app: &AppHandle) {

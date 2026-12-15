@@ -6,8 +6,7 @@
 //!   recording that captures system audio also writes the microphone and the
 //!   call as separate tracks ([`tracks`]).
 //! - After the recording is processed, [`process`] transcribes each track
-//!   with the on-device model, splits the call side into voices
-//!   (`clipy_local_stt::diarize`), drops the call heard through the speakers,
+//!   with the selected Ark provider, drops the call heard through the speakers,
 //!   and writes `meeting.json`; then it asks the model provider for notes and
 //!   writes `meeting-notes.md` next to the AREC.
 //! - [`detect`] notices a call app holding the microphone and offers to
@@ -145,12 +144,12 @@ pub(crate) fn has_tracks(dir: &Path) -> bool {
 
 /// Starts the meeting work for a processed recording, on its own thread, if
 /// the folder holds meeting tracks.
-pub(crate) fn after_take<R: Runtime>(app: &AppHandle<R>, dir: &Path) {
+pub(crate) fn after_take<R: Runtime>(app: &AppHandle<R>, dir: &Path, compact: bool) {
     if !has_tracks(dir) {
         return;
     }
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    process::spawn(app.clone(), dir.to_path_buf(), process::Job::Everything);
+    process::spawn(app.clone(), dir.to_path_buf(), process::Job::Everything, compact);
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let _ = app;
 }
@@ -253,7 +252,7 @@ fn settings_dto<R: Runtime>(app: &AppHandle<R>) -> MeetingSettingsDto {
             supported: SUPPORTED,
             enabled: enabled(app),
             offer_on_call: offer_stored(app),
-            voices: Some(process::voices_dto()),
+            voices: None,
             transcription_model: process::transcription_model_label(app),
             notes_writer: writer,
             notes_writer_problem: problem,
@@ -281,8 +280,7 @@ fn offer_stored<R: Runtime>(app: &AppHandle<R>) -> bool {
         .unwrap_or(true)
 }
 
-/// Turning meeting notes on downloads the voice models (47 MB) in the
-/// background; the user agreed to that in the setting's description.
+/// Opt in to separate microphone and system tracks. No speaker model is downloaded.
 #[tauri::command]
 pub fn set_meeting_settings(
     app: AppHandle,
@@ -296,10 +294,6 @@ pub fn set_meeting_settings(
     store.set(ENABLED_KEY, serde_json::json!(enabled));
     store.set(OFFER_KEY, serde_json::json!(offer_on_call));
     store.save().map_err(|e| e.to_string())?;
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
-    if enabled {
-        process::download_voices_in_background(app.clone());
-    }
     Ok(settings_dto(&app))
 }
 
@@ -440,7 +434,7 @@ pub fn redo_meeting(app: AppHandle, id: String, transcript: bool) -> Result<(), 
         } else {
             process::Job::Notes
         };
-        if !process::spawn(app, dir, job) {
+        if !process::spawn(app, dir, job, false) {
             return Err("Clipy is already working on this meeting.".into());
         }
         Ok(())

@@ -1,5 +1,4 @@
-//! After a meeting recording: transcribe each track, split the call side
-//! into voices, assemble who said what, then write the notes.
+//! Transcribe separate microphone and call tracks with the selected Ark provider, then request notes.
 //!
 //! One meeting is worked on at a time, on its own thread, after the
 //! recording's own processing has finished, so the next recording can start
@@ -8,7 +7,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use clipy_local_edition::disclosure::Recipient;
@@ -20,10 +18,10 @@ use clipy_local_meetings::{level, sources, track};
 use clipy_local_moments::ProviderConfig;
 use parking_lot::Mutex;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Runtime};
 
 use super::{
-    read_meeting, save_meeting, write_status, VoicesDto, EVENT_VOICES_PROGRESS, FILE_LOCK,
+    read_meeting, save_meeting, write_status, FILE_LOCK,
 };
 
 /// One meeting at a time: the models use most of the CPU.
@@ -37,8 +35,8 @@ pub(crate) enum Job {
     Notes,
 }
 
-const NO_MODEL: &str = "Meeting transcripts need an on-device transcription model. Download one in Settings → Transcription, then choose Redo transcript.";
-const NO_WRITER: &str = "Choose a model in Settings → Model to write notes. Ollama and LM Studio run on this computer. The transcript is ready.";
+const NO_MODEL: &str = "请先在设置中配置方舟语音密钥";
+const NO_WRITER: &str = "会议转写已就绪。请在「模型与转写」中配置方舟文本模型后再生成纪要。";
 /// Answer tokens allowed for the notes.
 const NOTES_MAX_TOKENS: u32 = 4096;
 /// Time allowed for one notes request: a model on this computer can take
@@ -48,7 +46,7 @@ const HOSTED_ATTEMPT: Duration = Duration::from_secs(3 * 60);
 
 /// Starts (or queues) work on a meeting. Returns false when that meeting is
 /// already being worked on or waiting its turn.
-pub(crate) fn spawn<R: Runtime>(app: AppHandle<R>, dir: PathBuf, job: Job) -> bool {
+pub(crate) fn spawn<R: Runtime>(app: AppHandle<R>, dir: PathBuf, job: Job, compact: bool) -> bool {
     if !super::mark_running(&dir) {
         return false;
     }
@@ -62,6 +60,17 @@ pub(crate) fn spawn<R: Runtime>(app: AppHandle<R>, dir: PathBuf, job: Job) -> bo
                 if let Err(message) = run(&app, &dir, job) {
                     tracing::warn!("meeting processing stopped: {message}");
                     write_status(&app, &dir, "failed", &message);
+                } else if compact && read_meeting(&dir).is_some_and(|m| m.notes_state == NotesState::Ready && m.notes.is_some()) {
+                    // Only the initial successful run can dispose of a meeting video.
+                    if let Some(mut status) = crate::local::read_status(&dir).filter(|s| s.stage == "ready") {
+                        use crate::local::storage;
+                        if let Err(e) = storage::settle(&dir, storage::Mode::Light, &AtomicBool::new(false), &mut status, true) {
+                            tracing::warn!("meeting storage: {e}");
+                        } else {
+                            use tauri::Emitter;
+                            let _ = app.emit(crate::types::EVENT_LOCAL_RECORDING_PROGRESS, &status);
+                        }
+                    }
                 }
             }
             super::mark_done(&dir);
@@ -79,7 +88,7 @@ fn run<R: Runtime>(app: &AppHandle<R>, dir: &Path, job: Job) -> Result<(), Strin
     if job == Job::Everything || read_meeting(dir).is_none() {
         transcript(app, dir)?;
     }
-    write_status(app, dir, "writing", "Writing notes");
+    write_status(app, dir, "writing", "正在生成会议纪要");
     notes_for(app, dir);
     write_status(app, dir, "ready", "");
     Ok(())
@@ -90,7 +99,7 @@ fn transcript<R: Runtime>(app: &AppHandle<R>, dir: &Path) -> Result<(), String> 
         app,
         dir,
         "transcribing",
-        "Transcribing each side of the call",
+        "正在转写麦克风和系统音频",
     );
     let read = |name: &str| -> Option<Vec<f32>> {
         let path = dir.join(name);
@@ -106,7 +115,7 @@ fn transcript<R: Runtime>(app: &AppHandle<R>, dir: &Path) -> Result<(), String> 
         }
     };
     let mic_pcm = read(track::MIC_FILE);
-    let call_pcm = read(track::SYSTEM_FILE).ok_or("The call track could not be read.")?;
+    let call_pcm = read(track::SYSTEM_FILE).ok_or("无法读取系统音轨。")?;
     let cancel = AtomicBool::new(false);
 
     let mic = match &mic_pcm {
@@ -115,8 +124,8 @@ fn transcript<R: Runtime>(app: &AppHandle<R>, dir: &Path) -> Result<(), String> 
     };
     let call = transcribe(app, dir, &call_pcm, &cancel)?;
 
-    write_status(app, dir, "voices", "Telling the voices on the call apart");
-    let turns = voices(app, &call_pcm);
+    // Preserve the two captured tracks without downloading a diarization model.
+    let turns: Option<Vec<SpeakerTurn>> = None;
     let mic_level = mic_pcm.as_deref().map(level::envelope);
     let call_level = level::envelope(&call_pcm);
     let duration_ms = metadata_duration(dir)
@@ -170,32 +179,13 @@ fn metadata_duration(dir: &Path) -> Option<u64> {
         .and_then(|m| m["duration_ms"].as_u64())
 }
 
-/// The label of the on-device model the tracks will be transcribed with.
 pub(crate) fn transcription_model_label<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
-    if let Some(model) = crate::transcription_models::chosen_model(app) {
-        return Some(model.label().to_string());
-    }
-    settings_local_model(app).map(|model| model.spec().label.to_string())
+    crate::local::cloud_dictation_ready(app).then(|| {
+        let kind = crate::local::settings::load_settings(app).transcription.kind;
+        format!("{} · 豆包语音识别 2.0", kind.provider_name().unwrap_or("方舟"))
+    })
 }
 
-/// The downloaded model chosen in Clipy Local's own transcription settings,
-/// when it is installed.
-fn settings_local_model<R: Runtime>(app: &AppHandle<R>) -> Option<clipy_local_stt::LocalModelId> {
-    use clipy_local_edition::settings::{transcription_plan, TranscriptionPlan};
-    let settings = crate::local::settings::load_settings(app);
-    match transcription_plan(&settings) {
-        TranscriptionPlan::Local(model) => {
-            let model = clipy_local_stt::LocalModelId::parse(model.id())?;
-            clipy_local_stt::model_status(model, None)
-                .installed
-                .then_some(model)
-        }
-        _ => None,
-    }
-}
-
-/// One track's transcript with the on-device model, cleaned and spelled as
-/// the main transcript is.
 fn transcribe<R: Runtime>(
     app: &AppHandle<R>,
     dir: &Path,
@@ -205,21 +195,12 @@ fn transcribe<R: Runtime>(
     if pcm.is_empty() {
         return Ok(Vec::new());
     }
-    let words = crate::transcription_dictionary::prompt_words(dir);
-    let transcript = if let Some(model) = crate::transcription_models::chosen_model(app) {
-        crate::transcription_models::transcribe(model, pcm, cancel, &words)?
-    } else {
-        let model = settings_local_model(app).ok_or(NO_MODEL)?;
-        clipy_local_stt::transcribe_local_with_words(
-            pcm,
-            model,
-            None,
-            &words,
-            &mut |_| {},
-            &clipy_local_stt::CancelToken::new(),
-        )
-        .map_err(|e| e.to_string())?
-    };
+    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("已取消转写".into());
+    }
+    let transcript = crate::local::transcribe_ark(
+        app, Some(dir), pcm, &clipy_local_stt::CancelToken::new(),
+    ).ok_or(NO_MODEL)?.map_err(|e| e.to_string())?;
     let mut segments: Vec<Value> = transcript
         .segments
         .iter()
@@ -248,140 +229,13 @@ fn transcribe<R: Runtime>(
         .collect())
 }
 
-/// The call track's voices, when the voice models are installed (downloading
-/// them first if meeting notes are on and they are missing). `None` means
-/// the call side stays one speaker, "Others".
-fn voices<R: Runtime>(app: &AppHandle<R>, pcm: &[f32]) -> Option<Vec<SpeakerTurn>> {
-    if !clipy_local_stt::voices_status(None).installed && super::enabled(app) {
-        download_voices(app);
-    }
-    if !clipy_local_stt::voices_status(None).installed {
-        return None;
-    }
-    let started = std::time::Instant::now();
-    match clipy_local_stt::diarize(pcm, None, &clipy_local_stt::CancelToken::new()) {
-        Ok(turns) => {
-            tracing::info!(
-                turns = turns.len(),
-                audio_seconds = pcm.len() as f64 / f64::from(track::TRACK_RATE),
-                took_ms = started.elapsed().as_millis() as u64,
-                "call track split into voices"
-            );
-            Some(
-                turns
-                    .into_iter()
-                    .map(|t| SpeakerTurn {
-                        start_ms: t.start_ms,
-                        end_ms: t.end_ms,
-                        speaker: t.speaker,
-                    })
-                    .collect(),
-            )
-        }
-        Err(error) => {
-            tracing::warn!("voices could not be told apart: {error}");
-            None
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Voice models
-// ---------------------------------------------------------------------------
-
-#[derive(Default)]
-struct VoicesDownload {
-    running: bool,
-    error: Option<String>,
-}
-
-fn voices_download() -> &'static Mutex<VoicesDownload> {
-    static STATE: OnceLock<Mutex<VoicesDownload>> = OnceLock::new();
-    STATE.get_or_init(Default::default)
-}
-
-pub(crate) fn voices_dto() -> VoicesDto {
-    let status = clipy_local_stt::voices_status(None);
-    let state = voices_download().lock();
-    VoicesDto {
-        installed: status.installed,
-        downloading: state.running,
-        size_bytes: status.size_bytes,
-        error: state.error.clone(),
-    }
-}
-
-pub(crate) fn download_voices_in_background<R: Runtime>(app: AppHandle<R>) {
-    if clipy_local_stt::voices_status(None).installed || voices_download().lock().running {
-        return;
-    }
-    let _ = std::thread::Builder::new()
-        .name("clipy-voices".into())
-        .spawn(move || download_voices(&app));
-}
-
-/// Blocking. One download at a time; a second caller waits for the first.
-fn download_voices<R: Runtime>(app: &AppHandle<R>) {
-    static ONE: Mutex<()> = Mutex::new(());
-    let _one = ONE.lock();
-    if clipy_local_stt::voices_status(None).installed {
-        return;
-    }
-    {
-        let mut state = voices_download().lock();
-        state.running = true;
-        state.error = None;
-    }
-    let _ = app.emit(
-        EVENT_VOICES_PROGRESS,
-        serde_json::json!({ "fraction": 0.0, "state": "downloading" }),
-    );
-    let mut last = 0.0f64;
-    let result = clipy_local_stt::download_voices(
-        None,
-        &mut |fraction| {
-            if fraction - last >= 0.02 || fraction >= 1.0 {
-                last = fraction;
-                let _ = app.emit(
-                    EVENT_VOICES_PROGRESS,
-                    serde_json::json!({ "fraction": fraction, "state": "downloading" }),
-                );
-            }
-        },
-        &clipy_local_stt::CancelToken::new(),
-    );
-    let mut state = voices_download().lock();
-    state.running = false;
-    match result {
-        Ok(_) => {
-            tracing::info!("voice models installed");
-            let _ = app.emit(
-                EVENT_VOICES_PROGRESS,
-                serde_json::json!({ "fraction": 1.0, "state": "installed" }),
-            );
-        }
-        Err(error) => {
-            tracing::warn!("voice models could not be downloaded: {error}");
-            state.error = Some(error.to_string());
-            let _ = app.emit(
-                EVENT_VOICES_PROGRESS,
-                serde_json::json!({ "fraction": last, "state": "failed" }),
-            );
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Notes
-// ---------------------------------------------------------------------------
-
 /// The model provider that writes the notes, with where the text goes and
 /// whether it runs on this computer; or why there is none.
 pub(crate) fn notes_writer<R: Runtime>(
     app: &AppHandle<R>,
 ) -> Result<(ProviderConfig, Recipient, bool), String> {
     let settings = crate::local::settings::load_settings(app);
-    let keys = crate::local::settings::load_keys(app);
+    let keys = crate::local::settings::load_keys(&settings);
     match moment_provider(&settings, &keys) {
         MomentProvider::Ready { config, recipient } => {
             let local = recipient.is_this_computer();
@@ -413,7 +267,7 @@ fn notes_for<R: Runtime>(app: &AppHandle<R>, dir: &Path) {
             app,
             dir,
             NotesState::Failed {
-                message: "No speech was transcribed, so there is nothing to write notes from."
+                message: "未识别到语音，无法生成会议纪要。"
                     .into(),
             },
         );
@@ -435,7 +289,7 @@ fn notes_for<R: Runtime>(app: &AppHandle<R>, dir: &Path) {
             dir,
             NotesState::Failed {
                 message:
-                    "Clipy could not record where the transcript would go, so it was not sent."
+                    "无法记录会议转写的接收方，已停止发送。"
                         .into(),
             },
         );
@@ -452,7 +306,7 @@ fn notes_for<R: Runtime>(app: &AppHandle<R>, dir: &Path) {
         started: None,
         app: meeting.app.clone(),
         user_notes: None,
-        vocabulary: crate::transcription_dictionary::prompt_words(dir),
+        vocabulary: Vec::new(),
     };
     let handle = tauri::async_runtime::handle();
     let ask = |prompt: &Prompt| {
@@ -502,16 +356,16 @@ fn notes_for<R: Runtime>(app: &AppHandle<R>, dir: &Path) {
             tracing::warn!(error = %error.describe(), "meeting notes request failed");
             NotesState::Failed {
                 message: format!(
-                    "{written_by} {}. Choose Write notes again to retry.",
+                    "{written_by} {}。请点击「撰写会议纪要」重试。",
                     clipy_local_edition::disclosure::failure_reason(&error)
                 ),
             }
         }
         Err(NotesError::Empty) => NotesState::Failed {
-            message: format!("{written_by} answered with no notes. Choose Write notes again to retry, or try another model."),
+            message: format!("{written_by} 未返回纪要，请重试或更换文本模型。"),
         },
         Err(NotesError::NoTranscript) => NotesState::Failed {
-            message: "No speech was transcribed, so there is nothing to write notes from.".into(),
+            message: "未识别到语音，无法生成会议纪要。".into(),
         },
     };
     set_notes_state(app, dir, state);
@@ -522,4 +376,30 @@ fn now_ms() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+/// Supply synthetic Mandarin speech only. This test sends audio for ASR and
+/// the resulting transcript for notes to the configured Ark provider.
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+#[ignore = "requires an approved synthetic 16 kHz mono WAV and live Agent Plan access"]
+fn agent_plan_meeting() -> anyhow::Result<()> {
+    let dir = PathBuf::from(std::env::var("CLIPY_TEST_MEETING_OUTPUT")?);
+    let speech = PathBuf::from(std::env::var("CLIPY_TEST_MEETING_WAV")?);
+    std::fs::create_dir(&dir)?;
+    std::fs::copy(speech, dir.join(track::SYSTEM_FILE))?;
+    let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+    context.config_mut().identifier = "online.clipy.local".into();
+    let app = tauri::test::mock_builder()
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .build(context)?;
+    run(app.handle(), &dir, Job::Everything).map_err(anyhow::Error::msg)?;
+    let meeting = read_meeting(&dir).unwrap();
+    assert!(!meeting.utterances.is_empty());
+    assert!(matches!(meeting.notes_state, NotesState::Ready));
+    assert!(!meeting.notes.unwrap().markdown.is_empty());
+    let record: Value = serde_json::from_slice(&std::fs::read(dir.join("disclosure.json"))?)?;
+    assert_eq!(record["audio"][0]["host"], "openspeech.bytedance.com");
+    assert_eq!(record["notes"][0]["host"], "ark.cn-beijing.volces.com");
+    Ok(())
 }

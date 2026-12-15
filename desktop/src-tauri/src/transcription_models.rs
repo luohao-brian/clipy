@@ -266,7 +266,9 @@ pub(crate) fn download_in_progress() -> bool {
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-pub(crate) use imp::{chosen_model, prewarm, set_idle_unload, transcribe, unload_idle, ChosenModel};
+pub(crate) use imp::{chosen_model, prewarm, set_idle_unload, transcribe, ChosenModel};
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+pub(crate) use imp::unload_idle;
 /// Read by the official app's Clipy transcription default only.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 #[allow(unused_imports)]
@@ -646,7 +648,8 @@ mod imp {
     /// The downloaded model to transcribe with, or `None` for Apple Speech.
     /// A chosen model that is no longer installed reads as Apple Speech.
     pub(crate) fn chosen_model<R: Runtime>(app: &AppHandle<R>) -> Option<ChosenModel> {
-        stored_engine(app).filter(|model| model.installed())
+        let _ = app;
+        None // Agent Plan only, including upgraded installs with local model files.
     }
 
     /// Whether the model in use is one the user picked, rather than one the

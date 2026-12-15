@@ -18,7 +18,7 @@ use clipy_local_edition::sidecar;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
 
-use super::settings::{load_keys, load_settings};
+use super::settings::load_settings;
 use super::{status, validate_moments, Moment, Transcript, DEVICE};
 
 /// This recording's record of what left the computer.
@@ -81,6 +81,7 @@ pub(super) async fn moments<R: Runtime>(
     transcript: &Transcript,
     interactions: &Value,
     duration: u64,
+    provider: &super::TakeProvider,
 ) -> Result<Vec<Moment>> {
     if duration == 0 {
         return Ok(Vec::new());
@@ -92,9 +93,7 @@ pub(super) async fn moments<R: Runtime>(
             duration,
         ))
     };
-    let settings = load_settings(app);
-    let keys = load_keys(app);
-    let (plan, outcome) = match clipy_local_edition::settings::moment_provider(&settings, &keys) {
+    let (plan, outcome) = match clipy_local_edition::settings::moment_provider(&provider.settings, &provider.keys) {
         MomentProvider::RulesOnly => (rules(), SpokenOutcome::NotConfigured),
         MomentProvider::Unusable { message } => {
             tracing::warn!("model provider settings unusable; moments from the rules only");
@@ -120,7 +119,7 @@ pub(super) async fn moments<R: Runtime>(
                         dir,
                         "selecting",
                         &format!(
-                            "Asking {} ({}) for spoken moments",
+                            "正在使用 {}（{}）选择关键画面",
                             recipient.name, recipient.host
                         ),
                     )?;
@@ -213,7 +212,7 @@ pub(super) fn transcribe<R: Runtime>(
             None
         }
         TranscriptionPlan::Provider { kind, recipient } => {
-            let keys = load_keys(app);
+            let keys = super::settings::load_keys(&settings);
             match stt_config(
                 *kind,
                 settings.transcription.model.as_deref(),

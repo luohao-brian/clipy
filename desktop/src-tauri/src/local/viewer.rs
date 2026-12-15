@@ -31,7 +31,9 @@ pub struct FrameDto {
 pub struct LocalRecordingDto {
     id: String,
     directory: PathBuf,
-    video_path: PathBuf,
+    video_path: Option<PathBuf>,
+    lightweight: bool,
+    storage_warning: Option<String>,
     arec_path: PathBuf,
     duration_ms: u64,
     recorded_at_ms: u64,
@@ -48,7 +50,7 @@ pub struct LocalRecordingDto {
     video_bytes: u64,
 }
 
-pub(super) fn read_json(path: &Path) -> Value {
+pub(crate) fn read_json(path: &Path) -> Value {
     std::fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -118,7 +120,9 @@ pub(crate) fn read_in_dir(dir: &Path, id: &str) -> Result<LocalRecordingDto> {
     let title = super::normalized_title(dir);
     Ok(LocalRecordingDto {
         id: id.to_string(),
-        video_path: dir.join("recording.mp4"),
+        video_path: dir.join("recording.mp4").is_file().then(||dir.join("recording.mp4")),
+        lightweight: metadata["videoRetained"] == false && !dir.join("recording.mp4").is_file(),
+        storage_warning: metadata["storageWarning"].as_str().map(String::from),
         arec_path: dir.join("recording.arec"),
         directory: dir.to_path_buf(),
         duration_ms: metadata["duration_ms"].as_u64().unwrap_or(0),
@@ -397,7 +401,8 @@ mod tests {
 
         let recording = read_in_dir(&dir, "rec").unwrap();
         assert_eq!(recording.id, "rec");
-        assert_eq!(recording.video_path, dir.join("recording.mp4"));
+        assert_eq!(recording.video_path, None);
+        assert!(!recording.lightweight);
         assert_eq!(recording.duration_ms, 61_000);
         assert_eq!(recording.stage, "ready");
         let texts: Vec<_> = recording

@@ -132,7 +132,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
         .ok()
         .and_then(|store| store.get(STORE_KEY))
         .and_then(|value| value.as_str().and_then(known))
-        .unwrap_or(AUTO);
+        .unwrap_or("zh");
     if let Ok(mut current) = CURRENT.write() {
         *current = Some(choice);
     }

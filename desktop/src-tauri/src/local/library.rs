@@ -43,6 +43,8 @@ pub struct LibraryRow {
     expires_at_ms: Option<u64>,
     arec_path: Option<PathBuf>,
     video_path: Option<PathBuf>,
+    lightweight: bool,
+    storage_warning: Option<String>,
     duration_ms: u64,
     /// The title an agent gave when it started the take. A person's own
     /// takes have none; the page names them by date.
@@ -211,9 +213,12 @@ fn row(status: super::Status) -> LibraryRow {
         .map(|t| super::one_line(&t))
         .filter(|t| !t.is_empty());
     let video_bytes = std::fs::metadata(&video).map(|m| m.len()).unwrap_or(0);
+    let metadata = read_json(&dir.join("metadata.json"));
     LibraryRow {
         video_bytes,
-        duration_ms: read_json(&dir.join("metadata.json"))["duration_ms"]
+        lightweight: metadata["videoRetained"] == false && !video.is_file(),
+        storage_warning: metadata["storageWarning"].as_str().map(String::from),
+        duration_ms: metadata["duration_ms"]
             .as_u64()
             .unwrap_or(0),
         preview: preview(&read_json(&dir.join("transcript.json"))),

@@ -132,8 +132,7 @@ mod talk;
 mod esc_swallow;
 // Dictation for the Dictate key: the microphone only, no recording.
 mod dictation;
-// Dictation streamed to Clipy cloud while the key is held (Mac, Windows,
-// Linux).
+// No live upload. Capture uses empty types for the unused stream slots.
 mod cloud_stream;
 
 // Settings → Transcription: Apple Speech or a downloaded open-source model.
@@ -181,6 +180,7 @@ mod media_pause;
 // the security model (UDS + token + consent dialog + max-duration rail).
 // Both editions: Clipy Local's agent takes are Local takes.
 mod agent_bridge;
+mod agent_plan;
 
 use tauri::{Emitter, Listener, Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -521,13 +521,10 @@ pub fn run() {
             meetings::get_meeting_offer,
             meetings::answer_meeting_offer,
             transcription_models::get_transcription_settings,
-            transcription_models::set_transcription_engine,
-            transcription_models::download_transcription_model,
             transcription_models::cancel_transcription_model_download,
             transcription_models::remove_transcription_model,
             transcription_models::delete_transcription_model,
             transcription_models::get_model_auto_download,
-            transcription_models::start_model_auto_download,
             transcription_models::decline_model_auto_download,
             transcription_models::dismiss_model_auto_download_notice,
             transcription_dictionary::get_transcription_dictionary,
@@ -610,10 +607,13 @@ pub fn run() {
             local::set_local_recording_kept,
             local::rename_local_recording,
             local::set_local_retention_days,
+            local::storage::get_recording_storage,
+            local::storage::set_recording_storage,
             local::settings::get_local_settings,
-            local::settings::save_local_settings,
+            agent_plan::get_agent_plan,
+            agent_plan::save_agent_plan,
+            agent_plan::reveal_agent_plan_key,
             local::settings::local_model_status,
-            local::settings::download_local_model,
             local::settings::cancel_local_model_download,
             local::settings::remove_local_model,
             commands::stop_recording,
@@ -739,12 +739,7 @@ pub fn run() {
                 tracing::warn!("could not read the saved share scope: {error}");
             }
             agent_bridge::spawn(app.handle().clone());
-            // The default transcription model downloads by itself once,
-            // in the background. Official app on macOS and Windows.
-            transcription_models::spawn_auto_download(app.handle().clone());
-            // Clipy Local on Windows: its own chosen model downloads by
-            // itself too, so the first recording gets a transcript.
-            local::settings::spawn_model_setup(app.handle().clone());
+            // Agent Plan is the sole model provider. No background model downloads.
             // Offers to record when a call starts (meeting notes on).
             meetings::start_detection(app.handle());
 
@@ -929,9 +924,7 @@ pub fn run() {
             #[cfg(not(debug_assertions))]
             {
                 let signed_in = edition::can_start_recording(app.handle());
-                // Until setup's last step is completed, every launch opens
-                // the setup window instead of a bare popover under an icon
-                // the user has not found yet.
+                // On a local Mac, optional permissions never force setup.
                 let surface = onboarding::on_launch(app.handle());
                 let quiet = false;
                 let show_popover = match surface {

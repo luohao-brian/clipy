@@ -4,9 +4,9 @@
 //!
 //! The window is also the first thing a new user sees. A menu-bar (or tray)
 //! app has no window of its own, so a first launch that only drops a popover
-//! under an icon the user has never seen reads as "nothing happened". Until
-//! setup is finished once, every launch reopens it; that is also what resumes
-//! setup after macOS makes the user quit and reopen for Screen Recording.
+//! under an icon the user has never seen reads as "nothing happened". On
+//! local macOS, offer it on first run if screen access is still missing.
+//! Optional permissions and an interrupted guide never override a usable recorder.
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_store::StoreExt;
@@ -26,15 +26,13 @@ static FINISHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// automatic prompt in dev builds too, where the persisted flags are off.
 static DISMISSED_THIS_SESSION: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-/// Set only by `finish_onboarding`, the last step's button. Until it is set,
-/// every launch opens setup.
+/// Set only by `finish_onboarding`, the last step's button.
 const COMPLETED_KEY: &str = "onboarding_completed";
 /// Set when the user closes setup without finishing it, so the popover's
 /// automatic "something is missing" prompt does not reopen it straight away.
 const DISMISSED_KEY: &str = "onboarding_dismissed";
-/// Set while setup is on screen (cleared when it is closed or finished), so a
-/// relaunch in between, including macOS's own Quit & Reopen dialog, reopens
-/// it even on an install that finished setup before.
+/// Set while setup is on screen (cleared when it is closed or finished).
+/// A guide opened for an optional permission may also set this flag.
 const RESUME_KEY: &str = "onboarding_resume";
 
 /// Async on purpose: Tauri runs sync commands on the main thread, and building
@@ -104,9 +102,7 @@ pub async fn show_onboarding_window(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Setup is on screen. An earlier close no longer stands, and any relaunch
-/// before it is closed or finished (setup's own restart, macOS's Quit &
-/// Reopen dialog, a crash, a quit) brings it back, finished install or not.
+/// Setup is on screen. An earlier close no longer stands.
 fn mark_open(app: &AppHandle) {
     DISMISSED_THIS_SESSION.store(false, std::sync::atomic::Ordering::SeqCst);
     // A finish whose close never arrived must not turn the next close of
@@ -321,12 +317,12 @@ fn mark_completed(app: &AppHandle) -> Result<(), String> {
 #[cfg_attr(debug_assertions, allow(dead_code))]
 #[derive(Debug, PartialEq, Eq)]
 enum LaunchSetup {
-    /// Every step of setup was completed: its last button was pressed.
+    /// Launch normally without changing the user's actual completion flag.
     Done,
     Show,
 }
 
-/// Inputs to the launch decision, read from settings.
+/// Inputs to the launch decision. Only the local Mac does a screen preflight.
 #[cfg_attr(debug_assertions, allow(dead_code))]
 #[derive(Clone, Copy, Default)]
 struct LaunchState {
@@ -335,16 +331,21 @@ struct LaunchState {
     /// Setup was on screen when the app went away (its own restart, macOS's
     /// Quit & Reopen, a crash, a quit).
     resume: bool,
+    dismissed: bool,
+    local_mac_screen: Option<bool>,
 }
 
-/// Setup is the launch surface until its last step is completed. Nothing
-/// else marks it done: not a relaunch, not closing it half way, not an
-/// install that ran before, not a sign-in or grants already in place. The
-/// only way past it is `finish_onboarding`.
+/// On a local Mac, respect a completed or dismissed guide even when the
+/// previous process left a resume flag. The recorder checks actual capture
+/// separately and offers a manual setup button if screen access fails.
 #[cfg_attr(debug_assertions, allow(dead_code))]
 fn launch_setup(state: LaunchState) -> LaunchSetup {
-    // A finished install that reopened setup to fix a grant comes back to
-    // it too.
+    if let Some(screen) = state.local_mac_screen {
+        if screen || state.completed || state.dismissed {
+            return LaunchSetup::Done;
+        }
+        return LaunchSetup::Show;
+    }
     if state.resume || !state.completed {
         LaunchSetup::Show
     } else {
@@ -372,12 +373,35 @@ pub fn on_launch(app: &AppHandle) -> LaunchSurface {
         }
     }
     let completed = flag(app, COMPLETED_KEY);
-    match launch_setup(LaunchState { completed, resume }) {
+    let dismissed = flag(app, DISMISSED_KEY);
+    #[cfg(target_os = "macos")]
+    let local_mac_screen = (!crate::edition::CLOUD).then(scap_screencapturekit::has_permission);
+    #[cfg(not(target_os = "macos"))]
+    let local_mac_screen = None;
+    let setup = launch_setup(LaunchState {
+        completed,
+        resume,
+        dismissed,
+        local_mac_screen,
+    });
+    #[cfg(target_os = "macos")]
+    if let Some(screen) = local_mac_screen {
+        tracing::info!(
+            screen,
+            accessibility = cidre::ax::is_process_trusted(),
+            completed,
+            resume,
+            dismissed,
+            ?setup,
+            "local recorder launch"
+        );
+    }
+    match setup {
         LaunchSetup::Done => {
-            // For a finished install a close only quiets the automatic
-            // prompt for that session.
-            if let Err(err) = clear_flag(app, DISMISSED_KEY) {
-                tracing::warn!("could not clear dismissed setup: {err}");
+            if local_mac_screen.is_none() {
+                if let Err(err) = clear_flag(app, DISMISSED_KEY) {
+                    tracing::warn!("could not clear dismissed setup: {err}");
+                }
             }
             LaunchSurface::Usual
         }
@@ -421,7 +445,46 @@ mod tests {
     }
 
     #[test]
-    fn setups_own_restart_always_comes_back_to_setup() {
+    fn local_mac_never_restores_optional_setup_over_a_working_recorder() {
+        for completed in [false, true] {
+            for resume in [false, true] {
+                let state = LaunchState {
+                    completed,
+                    resume,
+                    local_mac_screen: Some(true),
+                    ..Default::default()
+                };
+                assert_eq!(launch_setup(state), LaunchSetup::Done);
+            }
+        }
+    }
+
+    #[test]
+    fn local_mac_only_offers_missing_screen_access_on_initial_setup() {
+        let first = LaunchState {
+            local_mac_screen: Some(false),
+            resume: true,
+            ..Default::default()
+        };
+        assert_eq!(launch_setup(first), LaunchSetup::Show);
+        assert_eq!(
+            launch_setup(LaunchState {
+                completed: true,
+                ..first
+            }),
+            LaunchSetup::Done
+        );
+        assert_eq!(
+            launch_setup(LaunchState {
+                dismissed: true,
+                ..first
+            }),
+            LaunchSetup::Done
+        );
+    }
+
+    #[test]
+    fn other_platforms_resume_setup_after_restart() {
         assert_eq!(launch(|s| s.resume = true), LaunchSetup::Show);
         // A finished install that reopened setup to fix a grant.
         assert_eq!(

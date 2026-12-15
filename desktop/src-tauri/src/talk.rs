@@ -1693,12 +1693,9 @@ mod x11_keys {
     }
 }
 
-/// A dictation sent to "Transcribe with" Clipy cloud or the user's own key,
-/// while the model on this computer transcribes the same audio as the
-/// fallback. The cloud's words win when they arrive in time; offline, signed
-/// out, an error, silence or a slow answer all leave the local words.
+/// Submit the completed dictation to the selected Ark provider once, with a cancellation deadline.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-struct CloudDictation {
+struct PlanDictation {
     task: tauri::async_runtime::JoinHandle<
         Option<(anyhow::Result<clipy_local_stt::Transcript>, Duration)>,
     >,
@@ -1709,16 +1706,14 @@ struct CloudDictation {
     wait: Duration,
 }
 
-/// How long a dictation waits for the cloud before pasting the local words:
-/// a base for the round trip, plus half the dictation's length for the
-/// upload and the transcription.
+/// The service consumes frames at recording speed. Allow 20% scheduling drift.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-const CLOUD_DICTATION_BASE_WAIT_MS: u64 = 4_000;
+const PLAN_DICTATION_BASE_WAIT_MS: u64 = 20_000;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-const CLOUD_DICTATION_MAX_WAIT_MS: u64 = 30_000;
+const PLAN_DICTATION_MAX_WAIT_MS: u64 = 30 * 60_000;
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-impl CloudDictation {
+impl PlanDictation {
     /// Starts sending `pcm`, or `None` when the cloud is not chosen.
     fn start(app: &AppHandle, pcm: &[f32]) -> Option<Self> {
         if pcm.is_empty() || !crate::local::recordings_transcribed_elsewhere(app) {
@@ -1726,16 +1721,16 @@ impl CloudDictation {
         }
         let audio_ms = pcm.len() as u64 * 1000 / u64::from(crate::dictation::PCM_RATE);
         let wait = Duration::from_millis(
-            (CLOUD_DICTATION_BASE_WAIT_MS + audio_ms / 2).min(CLOUD_DICTATION_MAX_WAIT_MS),
+            (PLAN_DICTATION_BASE_WAIT_MS + audio_ms * 6 / 5).min(PLAN_DICTATION_MAX_WAIT_MS),
         );
         let cancel = clipy_local_stt::CancelToken::new();
         let (app, pcm, token) = (app.clone(), pcm.to_vec(), cancel.clone());
         let task = tauri::async_runtime::spawn_blocking(move || {
             let started = std::time::Instant::now();
-            crate::local::transcribe_dictation_in_cloud(&app, &pcm, &token)
+            crate::local::transcribe_ark(&app, None, &pcm, &token)
                 .map(|result| (result, started.elapsed()))
         });
-        Some(CloudDictation {
+        Some(PlanDictation {
             task,
             cancel,
             deadline: tokio::time::Instant::now() + wait,
@@ -1743,13 +1738,13 @@ impl CloudDictation {
         })
     }
 
-    /// The cloud's words, or `None` to keep the local ones.
+    /// A failed request yields no text and never starts a second recognizer.
     async fn heard(self) -> Option<crate::dictation::ModelHeard> {
-        let CloudDictation { task, cancel, deadline, wait } = self;
+        let PlanDictation { task, cancel, deadline, wait } = self;
         let (transcript, took) = match tokio::time::timeout_at(deadline, task).await {
             Err(_) => {
                 cancel.cancel();
-                tracing::warn!(wait_ms = wait.as_millis() as u64, "cloud dictation too slow, using this computer's words");
+                tracing::warn!(wait_ms = wait.as_millis() as u64, "Ark dictation timed out");
                 return None;
             }
             Ok(Err(error)) => {
@@ -1758,7 +1753,7 @@ impl CloudDictation {
             }
             Ok(Ok(None)) => return None,
             Ok(Ok(Some((Err(error), _)))) => {
-                tracing::warn!("cloud dictation failed, using this computer's words: {error:#}");
+                tracing::warn!("Ark dictation failed: {error:#}");
                 return None;
             }
             Ok(Ok(Some((Ok(transcript), took)))) => (transcript, took),
@@ -2286,18 +2281,8 @@ mod mac {
                 session.dir = Some(dir);
                 session.started = Instant::now();
             }
-            // A dictation is timed from the key press: the microphone was
-            // already listening while the checks ran. Recognition starts
-            // now, fed what was held back, unless Esc already threw it away.
-            Started::Dictate(language) => {
-                session.language = language;
-                if session.pending != Some(End::Cancel) {
-                    if let Some(capture) = session.capture.as_ref() {
-                        capture.recognize();
-                        capture.allow_stream();
-                    }
-                }
-            }
+            // Keep just the PCM. The only recognizer runs after release.
+            Started::Dictate(language) => session.language = language,
         }
         session.phase = Phase::Recording;
         session.pending.take()
@@ -2336,6 +2321,7 @@ mod mac {
                 None,
                 RecordingMode::Local,
                 0,
+                None,
             )
             .await?;
         let recording_id = recording_id.to_string();
@@ -2362,24 +2348,10 @@ mod mac {
         });
         let settings = crate::commands::get_recording_settings(app.clone()).unwrap_or_default();
         let device = settings.audio.mic_device_id;
-        // Clipy cloud streams while the key is held (`cloud_stream`).
-        let stream = crate::cloud_stream::start(app);
-        // The sound-alike word list loads while the user talks, not at the paste.
         std::thread::spawn(crate::transcription_dictionary::rules::warm_sound_alike);
-        // A downloaded model transcribes at each pause while the key is held,
-        // so the release only waits for the words after the last pause. Not
-        // while Clipy cloud streams: its words come first, and the model
-        // runs only as the fallback, after the release.
-        let model = crate::transcription_models::chosen_model(app).filter(|_| stream.is_none());
         let capture_app = app.clone();
         let opened = tauri::async_runtime::spawn_blocking(move || {
-            let ahead = model.and_then(|model| {
-                let words = crate::transcription_dictionary::saved_prompt_words();
-                crate::dictation::ahead::Ahead::start(model, words)
-                    .map_err(|error| tracing::warn!("dictation transcriber did not start: {error}"))
-                    .ok()
-            });
-            crate::dictation::start(&capture_app, device, ahead, stream)
+            crate::dictation::start(&capture_app, device, None, None)
         })
         .await
         .map_err(|e| anyhow::anyhow!("dictation capture task: {e}"))
@@ -2421,11 +2393,7 @@ mod mac {
             }
             return Err(err);
         }
-        // After the checks: Speech is authorized by now.
-        Ok(tauri::async_runtime::spawn_blocking(crate::local::apple_speech_locale)
-            .await
-            .ok()
-            .flatten())
+        Ok(Some("zh-CN".into()))
     }
 
     /// The display under the pointer, else the one with the menu bar.
@@ -2614,21 +2582,18 @@ mod mac {
         deliver(app, TalkKind::Show, words.as_deref(), &arec_of(dir), target, released_in).await;
     }
 
-    /// A dictation from the key's release to the paste: stop the
-    /// microphone, finish Apple's live words and, when a downloaded model is
-    /// chosen, transcribe the audio in memory with it at the same time, then
-    /// clean the words and paste them. Nothing touches disk.
+    /// Stop capture, recognize the in-memory PCM with the selected Ark provider, and paste.
     async fn finish_dictation(
         app: &AppHandle,
         how: End,
-        mut capture: crate::dictation::Capture,
+        capture: crate::dictation::Capture,
         apple_language: Option<String>,
         target: Option<PasteTarget>,
         released_in: Option<PasteTarget>,
         started: Instant,
         stop_cue: Option<crate::sound_cue::Cue>,
     ) {
-        use crate::dictation::{ModelHeard, LiveHeard, Outcome};
+        use crate::dictation::{ModelHeard, Outcome};
         let accidental = started.elapsed() < MIN_TAKE;
         if how != End::Stop || accidental {
             crate::dictation::pill::hide(app);
@@ -2646,106 +2611,19 @@ mod mac {
             wait_until_closed(|| capture.mic_stopped(), STOP_CUE_WAIT).await;
             cue(app, sound);
         }
-        // Stopping the capture finalizes its stream.
-        let stream = capture.take_stream();
-        let (pcm, ahead) = tauri::async_runtime::spawn_blocking(move || capture.stop())
+        let (pcm, _) = tauri::async_runtime::spawn_blocking(move || capture.stop())
             .await
             .unwrap_or_default();
         crate::media_pause::resume_after_take();
         let audio_ms = pcm.len() as u64 * 1000 / u64::from(crate::dictation::PCM_RATE);
-
-        // A provider with the user's key, which does not stream, sends the
-        // whole dictation now.
-        let cloud = if stream.is_none() { CloudDictation::start(app, &pcm) } else { None };
-        // Kept for the batch request if the stream fails.
-        let batch_pcm = stream.is_some().then(|| pcm.clone());
-        let live = tauri::async_runtime::spawn_blocking(crate::local::live_stt::finish_dictation);
-        let model = crate::transcription_models::chosen_model(app).filter(|_| !pcm.is_empty());
-        let model_run = model.map(|model| {
-            // Pieces the model already transcribed during the hold, when it
-            // ran with this same model.
-            let ahead = ahead.filter(|ahead| ahead.model() == model);
-            tauri::async_runtime::spawn_blocking(move || {
-                let words = crate::transcription_dictionary::saved_prompt_words();
-                let never = std::sync::atomic::AtomicBool::new(false);
-                let started = Instant::now();
-                let whole = |pcm: &[f32]| crate::transcription_models::transcribe(model, pcm, &never, &words);
-                // The pieces count only when every one came back whole; any
-                // gap, and the audio is transcribed again in one pass, as it
-                // was before pieces existed.
-                let result = match ahead {
-                    Some(ahead) => ahead.finish(&pcm).or_else(|error| {
-                        tracing::warn!("dictation pieces failed, transcribing it whole: {error}");
-                        whole(&pcm)
-                    }),
-                    None => whole(&pcm),
-                };
-                (result, started.elapsed())
-            })
-        });
-        let live = live.await.ok().flatten().map(|result| LiveHeard {
-            segments: result.segments,
-            usable: result.usable,
-        });
-        // A cloud answer pastes at once; the local model keeps running as the
-        // fallback and its words are used only when the cloud has none.
-        let cloud_heard = match (stream, cloud) {
-            (Some(stream), _) => match stream.heard().await {
-                crate::cloud_stream::Outcome::Heard(heard) => Some(heard),
-                // A slow stream gives way to this Mac's words, when there
-                // are any: a downloaded model, or Apple's live words.
-                crate::cloud_stream::Outcome::Slow
-                    if model.is_some() || live.as_ref().is_some_and(|l| !l.segments.is_empty()) =>
-                {
-                    None
-                }
-                // A failed stream (token refused, no socket), or a slow one
-                // with nothing local to paste, goes to the batch request
-                // with the audio in hand.
-                crate::cloud_stream::Outcome::Slow | crate::cloud_stream::Outcome::Failed => match batch_pcm.as_deref() {
-                    Some(pcm) => match CloudDictation::start(app, pcm) {
-                        Some(cloud) => cloud.heard().await,
-                        None => None,
-                    },
-                    None => None,
-                },
-            },
-            (None, Some(cloud)) => cloud.heard().await,
-            (None, None) => None,
+        let heard = if clipy_local_stt::providers::agent_plan::is_silent(&pcm) {
+            ModelHeard::Empty
+        } else if let Some(request) = PlanDictation::start(app, &pcm) {
+            request.heard().await.unwrap_or(ModelHeard::Failed)
+        } else {
+            ModelHeard::Failed
         };
-        let model_heard = match (cloud_heard, model, model_run) {
-            (Some(heard), _, _) => heard,
-            (None, Some(model), Some(run)) => match run.await {
-                Ok((Ok(transcript), took)) => {
-                    tracing::info!(
-                        model = model.as_str(),
-                        took_ms = took.as_millis() as u64,
-                        segments = transcript.segments.len(),
-                        "dictation model transcript"
-                    );
-                    if transcript.segments.is_empty() {
-                        ModelHeard::Empty
-                    } else {
-                        let apple = live.as_ref().map(|l| l.segments.as_slice()).unwrap_or(&[]);
-                        let (segments, _gaps) = crate::local::merge_model_transcript(apple, &transcript);
-                        ModelHeard::Heard {
-                            segments,
-                            language: transcript.language.clone(),
-                        }
-                    }
-                }
-                Ok((Err(error), _)) => {
-                    tracing::warn!(model = model.as_str(), "dictation model failed, using Apple Speech: {error}");
-                    ModelHeard::Failed
-                }
-                Err(error) => {
-                    tracing::warn!(model = model.as_str(), "dictation model task failed: {error}");
-                    ModelHeard::Failed
-                }
-            },
-            _ => ModelHeard::NotChosen,
-        };
-        let picked = crate::dictation::pick(model_heard, live, apple_language);
+        let picked = crate::dictation::pick(heard, None, apple_language);
         let mut segments = picked.segments;
         // The same passes every local transcript gets: model noise always,
         // fillers when turned on and the language is English, then the
@@ -2754,14 +2632,6 @@ mod mac {
         crate::transcription_dictionary::correct_saved_segments(&mut segments);
         let words = crate::local::segments_words(&segments);
         let outcome = crate::dictation::outcome(words, picked.failed);
-        // The chosen dictation style (Formal, Casual...) rewrites the words
-        // through Clipy; Default and any failure keep them as heard.
-        let outcome = match outcome {
-            Outcome::Paste(words) => {
-                Outcome::Paste(crate::dictation_style::apply(app, words, picked.language.as_deref()).await)
-            }
-            other => other,
-        };
         // Counts and milliseconds only, never words.
         tracing::info!(
             source = picked.source,
@@ -3314,6 +3184,7 @@ mod win {
                 None,
                 RecordingMode::Local,
                 0,
+                None,
             )
             .await?;
         let recording_id = recording_id.to_string();
@@ -3634,7 +3505,7 @@ mod win {
         let audio_ms = pcm.len() as u64 * 1000 / u64::from(crate::dictation::PCM_RATE);
         // A provider with the user's key, which does not stream, sends the
         // whole dictation now.
-        let cloud = if stream.is_none() { CloudDictation::start(app, &pcm) } else { None };
+        let cloud = if stream.is_none() { PlanDictation::start(app, &pcm) } else { None };
         // The model chosen when the key went down, if it is still installed.
         let model = model
             .filter(|_| !pcm.is_empty())
@@ -3662,7 +3533,7 @@ mod win {
                     if matches!(outcome, crate::cloud_stream::Outcome::Failed) {
                         local_run = model.map(|model| (model, spawn_local(model, pcm.clone(), None)));
                     }
-                    match CloudDictation::start(app, &pcm) {
+                    match PlanDictation::start(app, &pcm) {
                         Some(cloud) => cloud.heard().await,
                         None => None,
                     }

@@ -1,199 +1,29 @@
-//! Transcription with a provider and the user's own key (OpenRouter, OpenAI,
-//! Groq, Deepgram, AssemblyAI, ElevenLabs, Gemini), for a recording saved on
-//! this computer. Chosen in the local edition's settings (`local_edition` in
-//! settings.json, keys in `local-keys.json`), which both editions read: Clipy
-//! Local offers it next to Apple Speech or the downloaded models, the
-//! official app as "Your own key" in Settings, Transcription.
-//!
-//! When a provider is chosen it replaces the built-in engine for recordings
-//! (Apple Speech or a downloaded model on the Mac, Clipy's server or a model
-//! on Windows). Dictation keeps its own engine. The audio goes to that
-//! provider only: a failure fails the take with Retry and never falls back
-//! to another engine or to Clipy. Before any audio is sent, `before_send`
-//! records where it is going, so the AREC never understates it.
-//!
-//! Clipy Local on Windows runs providers through `edition::transcribe`, which
-//! predates this module; everything else comes here.
-//!
-//! The official app also runs Clipy transcription (beta) here: Clipy's hosted
-//! service, which transcribes with Deepgram on Clipy's key, reached with the
-//! signed-in Clipy token. It is a choice in Settings, Transcription on the
-//! Mac, Windows and Linux, and the default on Windows and Linux until the
-//! user picks a speech model. Same rules as a provider: the
-//! recipient is recorded before any audio leaves, a failure fails the take
-//! with Retry, nothing falls back, and Dictate keeps its engine.
-
+//! Ark speech transcription during capture and on explicit retry. The WebView cannot supply
+//! a URL, model backend, credential, or fallback at recording time.
 use clipy_local_edition::disclosure::Recipient;
-use clipy_local_edition::settings::{stt_config, transcription_plan, TranscriptionPlan};
+use clipy_local_edition::settings::{transcription_plan, TranscriptionKind, TranscriptionPlan};
+use clipy_local_stt::providers::agent_plan;
 use tauri::{AppHandle, Runtime};
 
-use super::settings::{load_keys, load_settings};
-
-/// What the settings ask for.
-pub(crate) enum OwnKey {
-    /// No provider chosen: the built-in engine transcribes.
-    Off,
-    /// A provider is chosen but cannot run (no key). The take ends with a gap
-    /// that says so, and Retry transcribes again once it is fixed.
-    Unusable(String),
-    /// Clipy transcription is chosen and nobody is signed in: a gap that
-    /// says to sign in, then Retry.
-    #[allow(dead_code)]
-    SignedOut,
-    /// A provider is chosen and has its key.
-    Ready {
-        config: clipy_local_stt::ProviderConfig,
-        recipient: Recipient,
-    },
+pub(crate) fn chosen<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Option<(agent_plan::Backend, String, Recipient)> {
+    selected(&super::TakeProvider::load(app))
 }
 
-/// The provider the settings choose for recordings, if any.
-pub(crate) fn chosen<R: Runtime>(app: &AppHandle<R>) -> OwnKey {
-    let settings = load_settings(app);
-    match transcription_plan(&settings) {
-        TranscriptionPlan::Provider { kind, recipient } => {
-            let keys = load_keys(app);
-            match stt_config(
-                kind,
-                settings.transcription.model.as_deref(),
-                keys.transcription_key(kind),
-            ) {
-                Ok(config) => OwnKey::Ready { config, recipient },
-                Err(message) => OwnKey::Unusable(message),
-            }
-        }
-        _ => clipy_choice(app).unwrap_or(OwnKey::Off),
-    }
-}
-
-/// Whether a provider, or Clipy transcription, is chosen for recordings
-/// (usable or not). Cheap: settings reads. The Mac uses it to skip Apple
-/// Speech.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) fn provider_chosen<R: Runtime>(app: &AppHandle<R>) -> bool {
-    matches!(
-        transcription_plan(&load_settings(app)),
-        TranscriptionPlan::Provider { .. }
-    ) || clipy_chosen(app)
-}
-
-/// `config` with `words` for Clipy transcription to listen for (Deepgram
-/// keyterms). Other providers are returned as they are.
-pub(crate) fn with_keyterms(
-    config: clipy_local_stt::ProviderConfig,
-    words: Vec<String>,
-) -> clipy_local_stt::ProviderConfig {
-    match config {
-        clipy_local_stt::ProviderConfig::Clipy { token, base_url, .. } => {
-            clipy_local_stt::ProviderConfig::Clipy {
-                token,
-                base_url,
-                keyterms: words,
-            }
-        }
-        other => other,
-    }
-}
-
-/// The recipient name of Clipy transcription.
-const CLIPY: &str = "Clipy";
-
-/// Whether `recipient` is Clipy transcription rather than a provider with
-/// the user's key.
-pub(crate) fn is_clipy(recipient: &Recipient) -> bool {
-    recipient.name == CLIPY
-}
-
-/// Clipy transcription for recordings: chosen in Settings (Mac, Windows,
-/// Linux), and the default on Windows and Linux until the user picks a
-/// speech model (`settings::clipy_transcription_on`).
-
-fn clipy_chosen<R: Runtime>(_app: &AppHandle<R>) -> bool {
-    false
-}
-
-fn clipy_choice<R: Runtime>(_app: &AppHandle<R>) -> Option<OwnKey> {
-    None
-}
-
-/// Clipy at the host of its API base, e.g. `https://clipy.online` gives
-/// `clipy.online`.
-#[allow(dead_code)]
-fn clipy_recipient(base_url: &str) -> Recipient {
-    let host = base_url
-        .split_once("://")
-        .map_or(base_url, |(_, rest)| rest)
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default();
-    let host = if host.is_empty() {
-        "clipy.online"
-    } else {
-        host
+fn selected(provider: &super::TakeProvider) -> Option<(agent_plan::Backend, String, Recipient)> {
+    let TranscriptionPlan::Provider { kind, recipient } = transcription_plan(&provider.settings)
+    else {
+        return None;
     };
-    Recipient {
-        name: CLIPY.into(),
-        host: host.into(),
-    }
+    let backend = match kind {
+        TranscriptionKind::AgentPlan => agent_plan::Backend::AgentPlan,
+        TranscriptionKind::ArkApi => agent_plan::Backend::ArkApi,
+        _ => return None,
+    };
+    let key = provider.keys.transcription_key(kind)?.to_owned();
+    Some((backend, key, recipient))
 }
-
-/// The AREC's sentence on where a take's audio was sent for transcription.
-#[allow(dead_code)]
-pub(crate) fn sent_statement(recipient: &Recipient) -> String {
-    if is_clipy(recipient) {
-        format!(
-            "The audio was sent to Clipy ({}), which transcribed it with Deepgram.",
-            recipient.host
-        )
-    } else {
-        format!(
-            "The audio was sent to {} ({}) with your own key for transcription.",
-            recipient.name, recipient.host
-        )
-    }
-}
-
-/// The status line while a take waits for its provider.
-pub(crate) fn waiting_message(recipient: &Recipient) -> String {
-    if is_clipy(recipient) {
-        return "Waiting for the recording to finish, then transcribing through Clipy".into();
-    }
-    format!(
-        "Waiting for the recording to finish, then transcribing with {} using your key",
-        recipient.name
-    )
-}
-
-/// The status line while the audio is with its provider.
-fn sending_message(recipient: &Recipient) -> String {
-    if is_clipy(recipient) {
-        return "Transcribing through Clipy".into();
-    }
-    format!(
-        "Transcribing with {} ({}) using your key",
-        recipient.name, recipient.host
-    )
-}
-
-/// Clipy's upload limit is 100 MB, about 54 minutes of the WAV sent. Longer
-/// takes get a gap rather than a request Clipy would refuse.
-const CLIPY_MAX_MS: u64 = 50 * 60 * 1000;
-
-/// The gap for a take Clipy transcription was chosen for while signed out.
-const SIGNED_OUT_GAP: &str = "0 ms: Sign in to Clipy to use Clipy transcription. No transcript was made; the recorded audio is unchanged. Sign in, then Retry.";
-
-/// Wait for the seal, then transcribe `video` with the chosen provider.
-/// `before_send` runs once, before any audio leaves, and must record the
-/// recipient; if it fails nothing is sent.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-#[allow(clippy::too_many_arguments)]
-/// How long a recording waits before asking Clipy cloud again after a
-/// transient failure: three more tries over about 20 s.
-const CLIPY_RETRY_WAITS: [std::time::Duration; 3] = [
-    std::time::Duration::from_secs(2),
-    std::time::Duration::from_secs(5),
-    std::time::Duration::from_secs(15),
-];
 
 pub(crate) fn transcribe<R: Runtime>(
     app: &AppHandle<R>,
@@ -202,8 +32,9 @@ pub(crate) fn transcribe<R: Runtime>(
     video: &std::path::Path,
     transcript: &mut super::Transcript,
     transcript_path: &std::path::Path,
-    choice: OwnKey,
-    before_send: impl FnOnce(&Recipient) -> anyhow::Result<()>,
+    provider: &super::TakeProvider,
+    live: Option<agent_plan::live::Input>,
+    handle: &tauri::async_runtime::RuntimeHandle,
 ) -> anyhow::Result<()> {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
@@ -215,12 +46,35 @@ pub(crate) fn transcribe<R: Runtime>(
     use super::{media, status, write_json, DEVICE};
 
     let cancelled = || format!("Local processing cancelled. Saved files remain on this {DEVICE}.");
-    // The whole take is sent, so this waits for the seal.
+    let authorize = || {
+        let (backend, key, recipient) = selected(provider)
+            .ok_or_else(|| SttError::Engine("请先配置当前服务的语音密钥".into()))?;
+        super::record_own_key_recipient(dir, &recipient)
+            .map_err(|_| SttError::Engine("无法保存数据发送记录".into()))?;
+        Ok((backend, key))
+    };
+    let streamed = live.map(|input| {
+        let draft = dir.join("transcript.live.json");
+        let mut first = true;
+        let result = handle.block_on(input.recognize(cancel, authorize, |text| {
+            if first {
+                first = false;
+                tracing::info!("received first interim ASR result");
+                let _ = status(app, dir, "transcribing", "录制中 · 实时转写");
+            }
+            // A provisional result must not pass as a completed transcript on crash or retry.
+            let _ = write_json(&draft, &serde_json::json!({"partial": true, "text": text}));
+        }));
+        let _ = std::fs::remove_file(draft);
+        result
+    });
+    // Even a failed connection must leave the encoder free to finish the movie.
+    // Do not replay the take automatically. A retry reads the sealed file.
     while !dir.join("metadata.json").exists() {
         if cancel.load(Ordering::SeqCst) {
             bail!(cancelled());
         }
-        std::thread::sleep(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(50));
     }
     let duration_ms = std::fs::read(dir.join("metadata.json"))
         .ok()
@@ -242,77 +96,53 @@ pub(crate) fn transcribe<R: Runtime>(
         transcript.through_ms = through_ms;
         write_json(transcript_path, transcript)
     };
-    let (config, recipient) = match choice {
-        OwnKey::Off => bail!("No transcription provider is chosen."),
-        OwnKey::Unusable(message) => {
-            return finish(transcript, &gaps::missing_key_gap(&message), duration_ms);
-        }
-        OwnKey::SignedOut => return finish(transcript, SIGNED_OUT_GAP, duration_ms),
-        OwnKey::Ready { config, recipient } => (config, recipient),
-    };
-    // Clipy transcription listens for the saved dictionary words only. Names
-    // read from the screen stay on this computer, as that setting promises.
-    let config = with_keyterms(config, crate::transcription_dictionary::saved_prompt_words());
-
-    status(
-        app,
-        dir,
-        "transcribing",
-        "Preparing audio for transcription",
-    )?;
-    let Some(pcm) = media::extract_pcm(video, &dir.join("cancelled"))? else {
-        return finish(transcript, gaps::NO_AUDIO_GAP, duration_ms);
-    };
     if cancel.load(Ordering::SeqCst) {
         bail!(cancelled());
     }
-    let pcm_ms = pcm.len() as u64 * 1000 / u64::from(media::AUDIO_SAMPLE_RATE);
-    let through_ms = if duration_ms > 0 { duration_ms } else { pcm_ms };
-    if is_clipy(&recipient) && pcm_ms > CLIPY_MAX_MS {
-        let gap = format!(
-            "0 ms: Recording is longer than {} minutes, so no transcript was requested from Clipy; the recorded audio is unchanged. To transcribe it, choose Speech model in Settings, Transcription, then Retry.",
-            CLIPY_MAX_MS / 60_000
-        );
-        return finish(transcript, &gap, through_ms);
-    }
-
-    // Recorded before any audio leaves the computer.
-    before_send(&recipient)?;
-    status(app, dir, "transcribing", &sending_message(&recipient))?;
-
-    // The providers poll a CancelToken; the job is cancelled through an
-    // AtomicBool. A watcher on a scoped thread joins the two.
-    let token = CancelToken::new();
-    let finished = AtomicBool::new(false);
-    let result = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            while !finished.load(Ordering::SeqCst) {
-                if cancel.load(Ordering::SeqCst) {
-                    token.cancel();
-                    return;
+    let (result, through_ms) = if let Some(streamed) = streamed {
+        match streamed {
+            Ok(None) => return finish(transcript, gaps::NO_SPEECH_GAP, duration_ms),
+            Ok(Some(result)) => (Ok(result), duration_ms),
+            Err(error) => (Err(error), duration_ms),
+        }
+    } else {
+        status(app, dir, "transcribing", "正在读取音轨")?;
+        let Some(pcm) = media::extract_pcm(video, &dir.join("cancelled"))? else {
+            return finish(transcript, gaps::NO_AUDIO_GAP, duration_ms);
+        };
+        if cancel.load(Ordering::SeqCst) {
+            bail!(cancelled());
+        }
+        let pcm_ms = pcm.len() as u64 * 1000 / u64::from(media::AUDIO_SAMPLE_RATE);
+        let through = if duration_ms > 0 { duration_ms } else { pcm_ms };
+        if agent_plan::is_silent(&pcm) {
+            return finish(transcript, gaps::NO_SPEECH_GAP, through);
+        }
+        let (backend, key) = authorize()?;
+        status(app, dir, "transcribing", "正在转写")?;
+        let token = CancelToken::new();
+        let finished = AtomicBool::new(false);
+        let result = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !finished.load(Ordering::SeqCst) {
+                    if cancel.load(Ordering::SeqCst) {
+                        token.cancel();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
                 }
-                std::thread::sleep(Duration::from_millis(200));
-            }
+            });
+            let result = agent_plan::transcribe_detailed(backend, &pcm, &key, &token);
+            finished.store(true, Ordering::SeqCst);
+            result
         });
-        // Clipy cloud is asked again after a dropped connection, a timeout
-        // or a server error, before the take fails with Retry.
-        let waits: &[Duration] = if is_clipy(&recipient) { &CLIPY_RETRY_WAITS } else { &[] };
-        let result = clipy_local_stt::transcribe_with_provider_retrying(&pcm, &config, &token, waits, |attempt, error| {
-            tracing::warn!(attempt, "cloud transcription failed, trying again: {error}");
-            let _ = status(
-                app,
-                dir,
-                "transcribing",
-                &format!("Clipy did not answer, trying again ({attempt} of {})", waits.len() + 1),
-            );
-        });
-        finished.store(true, Ordering::SeqCst);
-        result
-    });
-    drop(pcm);
+        (result, through)
+    };
 
     match result {
-        Ok(result) => {
+        Ok(recognition) => {
+            write_json(&dir.join("speech-words.json"), &recognition.words)?;
+            let result = recognition.transcript;
             transcript.segments = gaps::segment_values(
                 result
                     .segments
@@ -337,43 +167,8 @@ pub(crate) fn transcribe<R: Runtime>(
         // Provider errors name the provider and the HTTP status only, never
         // the key or a response body.
         Err(error) => bail!(
-            "{}. Your recording remains on this {DEVICE}; Retry to transcribe again.",
+            "{}。录制已保存在本机，可在本地资料库重试。",
             error.to_string().trim_end_matches('.')
         ),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn clipy_is_named_at_its_api_host() {
-        let clipy = clipy_recipient("https://clipy.online");
-        assert!(is_clipy(&clipy));
-        assert_eq!(clipy.host, "clipy.online");
-        let local = clipy_recipient("http://localhost:3000/");
-        assert_eq!(local.host, "localhost:3000");
-        assert_eq!(
-            sent_statement(&clipy),
-            "The audio was sent to Clipy (clipy.online), which transcribed it with Deepgram."
-        );
-        assert_eq!(
-            waiting_message(&clipy),
-            "Waiting for the recording to finish, then transcribing through Clipy"
-        );
-        let provider = Recipient {
-            name: "OpenRouter".into(),
-            host: "openrouter.ai".into(),
-        };
-        assert!(!is_clipy(&provider));
-        assert_eq!(
-            sent_statement(&provider),
-            "The audio was sent to OpenRouter (openrouter.ai) with your own key for transcription."
-        );
-        assert!(SIGNED_OUT_GAP.ends_with(clipy_local_edition::transcript::RETRY_HINT));
-        for line in [SIGNED_OUT_GAP, &sent_statement(&clipy)] {
-            assert!(!line.contains('\u{2014}'), "{line}");
-        }
     }
 }

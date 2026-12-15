@@ -27,7 +27,7 @@ use std::path::PathBuf;
 use std::sync::{OnceLock, RwLock};
 
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// Emitted after the language changes so the tray menu can be rebuilt.
 pub const EVENT_UI_LOCALE_CHANGED: &str = "ui-locale-changed";
@@ -185,9 +185,7 @@ pub fn load_persisted<R: Runtime>(app: &AppHandle<R>) {
     let saved = locale_path(app)
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|raw| normalize(&raw));
-    if let Some(locale) = saved {
-        set_locale(locale);
-    }
+    set_locale(saved.unwrap_or("zh-CN"));
 }
 
 /// The webview reports the language it resolved. Unknown tags are ignored.
@@ -212,64 +210,12 @@ pub fn set_ui_locale(app: AppHandle, locale: String) -> Result<(), String> {
     Ok(())
 }
 
-#[derive(serde::Deserialize)]
-struct AccountLocale {
-    #[serde(default)]
-    locale: Option<String>,
-}
-
-/// The account's language (`GET /api/me/locale`), so a language chosen on the
-/// web or another device follows the account. `None` when signed out, never
-/// chosen, or the lookup failed: the caller falls back to the OS language.
+// This edition stores the UI language only on this computer.
 #[tauri::command]
-pub async fn get_account_locale(
-    cfg: State<'_, crate::config::Config>,
-    auth: State<'_, crate::auth::AuthState>,
-) -> Result<Option<String>, String> {
-    let Some(token) = auth.bearer_token() else {
-        return Ok(None);
-    };
-    let url = format!("{}/api/me/locale", cfg.api_base.trim_end_matches('/'));
-    let response = reqwest::Client::new()
-        .get(&url)
-        .header(reqwest::header::USER_AGENT, crate::config::USER_AGENT)
-        .bearer_auth(token)
-        .timeout(std::time::Duration::from_secs(8))
-        .send()
-        .await
-        .and_then(|r| r.error_for_status());
-    let Ok(response) = response else {
-        return Ok(None);
-    };
-    let parsed: AccountLocale = response.json().await.map_err(|e| e.to_string())?;
-    Ok(parsed.locale.as_deref().and_then(normalize).map(str::to_string))
-}
+pub async fn get_account_locale() -> Result<Option<String>, String> { Ok(None) }
 
-/// Saves the language on the account (`PUT /api/me/locale`) so the web app
-/// follows; `None` clears it (follow the device).
 #[tauri::command]
-pub async fn save_account_locale(
-    cfg: State<'_, crate::config::Config>,
-    auth: State<'_, crate::auth::AuthState>,
-    locale: Option<String>,
-) -> Result<(), String> {
-    let Some(token) = auth.bearer_token() else {
-        return Ok(());
-    };
-    let locale = locale.as_deref().and_then(normalize);
-    let url = format!("{}/api/me/locale", cfg.api_base.trim_end_matches('/'));
-    reqwest::Client::new()
-        .put(&url)
-        .header(reqwest::header::USER_AGENT, crate::config::USER_AGENT)
-        .bearer_auth(token)
-        .json(&serde_json::json!({ "locale": locale }))
-        .timeout(std::time::Duration::from_secs(8))
-        .send()
-        .await
-        .and_then(|r| r.error_for_status())
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
+pub async fn save_account_locale() -> Result<(), String> { Ok(()) }
 
 #[cfg(test)]
 mod tests {

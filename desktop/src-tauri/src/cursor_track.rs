@@ -882,6 +882,11 @@ fn poll_loop(
     );
     #[cfg(target_os = "macos")]
     let mut click_element_evictions = 0_u64;
+    #[cfg(target_os = "macos")]
+    tracing::info!(
+        native_events = scroll_tap.active(),
+        "macOS pointer capture started"
+    );
     // A window-only take shows one window, so a press on another app's
     // window, and keys typed into another app, stay out of its evidence. A
     // release is recorded exactly when its press was.
@@ -908,6 +913,13 @@ fn poll_loop(
         // (buttons/keys) keep being tracked so a press held across the
         // pause doesn't produce a phantom edge on resume.
         if pause.as_ref().is_some_and(|p| p.is_paused()) {
+            // Keep the listen-only tap drained while paused. Event timestamps
+            // also exclude a paused click delivered after the pause ends.
+            #[cfg(target_os = "macos")]
+            with_autorelease_pool(|| {
+                scroll_tap.pump();
+                scroll_tap.drain_buttons().for_each(drop);
+            });
             // Linux: fold the pause's edges into the held state without
             // recording them, as the other platforms' state diff does.
             #[cfg(target_os = "linux")]
@@ -1235,25 +1247,44 @@ fn poll_loop(
                 last_pos = Some(pos);
             }
 
-            for (i, slot) in last_buttons.iter_mut().enumerate() {
-                let pressed = sample.buttons[i];
-                if pressed != *slot {
-                    *slot = pressed;
+            // Both sources share admission, label lookup and paired releases.
+            // The tap observes taps shorter than one polling period, including
+            // trackpad clicks which may never appear as a held button.
+            let mut button_change = |i: usize,
+                                     pressed: bool,
+                                     pos: (i32, i32),
+                                     now_ms: f64,
+                                     _event_window: u32| {
+                if last_buttons[i] != pressed {
+                    last_buttons[i] = pressed;
+                    // Resolve once on the down edge. The scope check and AX label
+                    // must agree even if a menu appears or the hover cache is stale.
+                    #[cfg(target_os = "macos")]
+                    let clicked = pressed
+                        .then(|| mouse_down_window(pos.0, pos.1, _event_window))
+                        .flatten();
                     if pressed {
                         #[cfg(target_os = "macos")]
-                        let admitted = evidence_scope
-                            .as_mut()
-                            .is_none_or(|scope| scope.admits_press(pos.0, pos.1));
+                        let admitted = evidence_scope.as_ref().is_none_or(|scope| {
+                            clicked.is_some_and(|w| w.number == scope.window_id)
+                        });
                         #[cfg(target_os = "linux")]
                         let admitted = linux_scope
                             .as_mut()
                             .is_none_or(|scope| scope.admits_press(pos.0, pos.1));
                         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
                         let admitted = true;
+                        #[cfg(target_os = "macos")]
+                        tracing::debug!(
+                            has_event_window = _event_window != 0,
+                            resolved = clicked.is_some(),
+                            admitted,
+                            "mouse down routed"
+                        );
                         recorded_buttons[i] = admitted;
                     }
                     if !recorded_buttons[i] {
-                        continue;
+                        return;
                     }
                     if !pressed {
                         recorded_buttons[i] = false;
@@ -1264,7 +1295,9 @@ fn poll_loop(
                         // WHAT was clicked, not just where. Non-fatal, macOS
                         // only, and skipped entirely when nothing is found.
                         #[cfg(target_os = "macos")]
-                        if let Some((role, label)) = accessibility_element_info_at(pos.0, pos.1) {
+                        if let Some((role, label)) = clicked
+                            .and_then(|w| accessibility_element_info_at(pos.0, pos.1, w.owner_pid))
+                        {
                             if role.is_some() || label.is_some() {
                                 let mut click_elements = click_elements.lock();
                                 if click_elements.len() >= MAX_CLICK_ELEMENT_SAMPLES {
@@ -1307,6 +1340,20 @@ fn poll_loop(
                         }
                     };
                     events.lock().push(ev);
+                }
+            };
+            #[cfg(target_os = "macos")]
+            let poll_buttons = {
+                for edge in scroll_tap.drain_buttons() {
+                    button_change(edge.slot, edge.pressed, edge.pos, edge.time_ms, edge.window);
+                }
+                !scroll_tap.active()
+            };
+            #[cfg(not(target_os = "macos"))]
+            let poll_buttons = true;
+            if poll_buttons {
+                for (i, pressed) in sample.buttons.into_iter().enumerate() {
+                    button_change(i, pressed, pos, now_ms, 0);
                 }
             }
 
@@ -1402,15 +1449,16 @@ impl MacScrollEventTap {
             origin,
             pause,
             window_scope: window_id.map(|window_id| Mutex::new(ScrollWindowScope::new(window_id))),
+            buttons: Mutex::new(VecDeque::new()),
         });
         let context_ptr = (&mut *context) as *mut MacScrollTapContext as *mut std::ffi::c_void;
 
         let tap = unsafe {
             mac_scroll_tap_ffi::CGEventTapCreate(
-                mac_scroll_tap_ffi::K_CG_SESSION_EVENT_TAP,
+                mac_scroll_tap_ffi::K_CG_ANNOTATED_SESSION_EVENT_TAP,
                 mac_scroll_tap_ffi::K_CG_HEAD_INSERT_EVENT_TAP,
                 mac_scroll_tap_ffi::K_CG_EVENT_TAP_OPTION_LISTEN_ONLY,
-                1_u64 << mac_scroll_tap_ffi::K_CG_EVENT_SCROLL_WHEEL,
+                (1_u64 << mac_scroll_tap_ffi::K_CG_EVENT_SCROLL_WHEEL) | MOUSE_BUTTON_MASK,
                 mac_scroll_event_callback,
                 context_ptr,
             )
@@ -1447,6 +1495,23 @@ impl MacScrollEventTap {
         }
     }
 
+    fn active(&self) -> bool {
+        !self.tap.is_null()
+            && !self.source.is_null()
+            && !self.run_loop.is_null()
+            && unsafe { mac_scroll_tap_ffi::CGEventTapIsEnabled(self.tap) }
+    }
+
+    fn drain_buttons(&self) -> impl Iterator<Item = MacButtonEdge> {
+        // Drop the lock before the first AX call. A nested run loop must never
+        // deadlock the tap callback while the tracker is resolving a label.
+        self._context
+            .as_ref()
+            .map(|ctx| std::mem::take(&mut *ctx.buttons.lock()))
+            .unwrap_or_default()
+            .into_iter()
+    }
+
     fn pump(&self) {
         if self.tap.is_null() {
             return;
@@ -1455,7 +1520,7 @@ impl MacScrollEventTap {
             mac_scroll_tap_ffi::CFRunLoopRunInMode(
                 mac_scroll_tap_ffi::kCFRunLoopDefaultMode,
                 0.001,
-                true,
+                false,
             );
         }
     }
@@ -1484,8 +1549,32 @@ impl Drop for MacScrollEventTap {
     }
 }
 
+// CGEventType left/right/other down and up. No keyboard events in this tap.
+#[cfg(any(target_os = "macos", test))]
+const MOUSE_BUTTON_MASK: u64 = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 25) | (1 << 26);
+
+#[cfg(any(target_os = "macos", test))]
+fn mac_button_change(kind: u32, button: i64) -> Option<(usize, bool)> {
+    match kind {
+        1 | 2 => Some((0, kind == 1)),
+        3 | 4 => Some((1, kind == 3)),
+        25 | 26 if (2..=4).contains(&button) => Some((button as usize, kind == 25)),
+        _ => None,
+    }
+}
+
+#[cfg(target_os = "macos")]
+struct MacButtonEdge {
+    slot: usize,
+    pressed: bool,
+    time_ms: f64,
+    pos: (i32, i32),
+    window: u32,
+}
+
 #[cfg(target_os = "macos")]
 struct MacScrollTapContext {
+    buttons: Mutex<VecDeque<MacButtonEdge>>,
     events: Arc<Mutex<CursorEventBuffer>>,
     origin: Instant,
     pause: Option<Arc<crate::recording::PauseState>>,
@@ -1541,12 +1630,61 @@ unsafe extern "C" fn mac_scroll_event_callback(
     {
         return event;
     }
-    if event_type != mac_scroll_tap_ffi::K_CG_EVENT_SCROLL_WHEEL || user_info.is_null() {
+    if event.is_null() || user_info.is_null() {
         return event;
     }
 
     let context = &*(user_info as *const MacScrollTapContext);
     let location = mac_scroll_tap_ffi::CGEventGetLocation(event);
+    if event_type != mac_scroll_tap_ffi::K_CG_EVENT_SCROLL_WHEEL {
+        use mac_scroll_tap_ffi as cg;
+        let button = cg::CGEventGetIntegerValueField(event, cg::MOUSE_BUTTON_NUMBER);
+        let Some((slot, pressed)) = mac_button_change(event_type, button) else {
+            return event;
+        };
+        // Both clocks are in nanoseconds of uptime. Delivery can lag the
+        // hardware event when several edges arrive in one run-loop turn.
+        let stamp = cg::CGEventGetTimestamp(event);
+        let now = Instant::now();
+        let uptime = cg::clock_gettime_nsec_np(libc::CLOCK_UPTIME_RAW);
+        let delay = if stamp == 0 {
+            0
+        } else {
+            uptime.saturating_sub(stamp)
+        };
+        let at = now.checked_sub(Duration::from_nanos(delay)).unwrap_or(now);
+        if at < context.origin
+            || context
+                .pause
+                .as_ref()
+                .is_some_and(|p| p.captured_while_paused(at))
+        {
+            return event;
+        }
+        let paused = context
+            .pause
+            .as_ref()
+            .map_or(Duration::ZERO, |p| p.paused_before(at));
+        let elapsed = at.duration_since(context.origin).saturating_sub(paused);
+        let number = cg::CGEventGetIntegerValueField(event, cg::MOUSE_HANDLING_WINDOW);
+        let window = u32::try_from(number)
+            .ok()
+            .filter(|n| *n != u32::MAX)
+            .unwrap_or(0);
+        // Only enqueue scalar fields here. Lookup and AX work happen outside
+        // the callback, so a slow target cannot block the system event tap.
+        let mut queue = context.buttons.lock();
+        if queue.len() < 256 {
+            queue.push_back(MacButtonEdge {
+                slot,
+                pressed,
+                time_ms: elapsed.as_secs_f64() * 1000.0,
+                pos: (location.x.round() as i32, location.y.round() as i32),
+                window,
+            });
+        }
+        return event;
+    }
     let mut delta_y = mac_scroll_tap_ffi::CGEventGetIntegerValueField(
         event,
         mac_scroll_tap_ffi::K_CG_SCROLL_WHEEL_EVENT_DELTA_AXIS_1,
@@ -1598,7 +1736,10 @@ unsafe extern "C" fn mac_scroll_event_callback(
 mod mac_scroll_tap_ffi {
     use std::ffi::c_void;
 
-    pub const K_CG_SESSION_EVENT_TAP: u32 = 1;
+    pub const K_CG_ANNOTATED_SESSION_EVENT_TAP: u32 = 2;
+    pub const MOUSE_BUTTON_NUMBER: i32 = 3;
+    // kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent
+    pub const MOUSE_HANDLING_WINDOW: i32 = 92;
     pub const K_CG_HEAD_INSERT_EVENT_TAP: u32 = 0;
     pub const K_CG_EVENT_TAP_OPTION_LISTEN_ONLY: u32 = 1;
     pub const K_CG_EVENT_SCROLL_WHEEL: u32 = 22;
@@ -1631,6 +1772,9 @@ mod mac_scroll_tap_ffi {
             user_info: *mut c_void,
         ) -> *mut c_void;
         pub fn CGEventTapEnable(tap: *mut c_void, enable: bool);
+        pub fn CGEventTapIsEnabled(tap: *mut c_void) -> bool;
+        pub fn CGEventGetTimestamp(event: *mut c_void) -> u64;
+        pub fn clock_gettime_nsec_np(clock: libc::clockid_t) -> u64;
         pub fn CGEventGetLocation(event: *mut c_void) -> CGPoint;
         pub fn CGEventGetIntegerValueField(event: *mut c_void, field: i32) -> i64;
     }
@@ -1940,8 +2084,12 @@ fn accessibility_cursor_type_at(x: i32, y: i32) -> Option<String> {
 /// Same foreign-exception guard as the cursor-type probes — an NSException
 /// from the AX runtime must never abort the tracker thread.
 #[cfg(target_os = "macos")]
-fn accessibility_element_info_at(x: i32, y: i32) -> Option<(Option<String>, Option<String>)> {
-    objc2::exception::catch(|| accessibility_element_info_at_unguarded(x, y))
+fn accessibility_element_info_at(
+    x: i32,
+    y: i32,
+    owner: i64,
+) -> Option<(Option<String>, Option<String>)> {
+    objc2::exception::catch(|| accessibility_element_info_at_unguarded(x, y, owner))
         .ok()
         .flatten()
 }
@@ -2016,7 +2164,7 @@ fn linux_set_click_through<R: tauri::Runtime>(
 /// on the result is a second line in case a foreign hit test ever resolves
 /// into our process. Caller releases the returned element.
 #[cfg(target_os = "macos")]
-fn foreign_element_at(x: i32, y: i32) -> Option<*mut std::ffi::c_void> {
+fn foreign_element_at(x: i32, y: i32, owner: i64) -> Option<*mut std::ffi::c_void> {
     use std::ffi::c_void;
 
     const K_AX_ERROR_SUCCESS: i32 = 0;
@@ -2039,8 +2187,8 @@ fn foreign_element_at(x: i32, y: i32) -> Option<*mut std::ffi::c_void> {
     }
 
     let own_pid = std::process::id() as i32;
-    let pid = i32::try_from(foreign_window_owner_at(x as f64, y as f64)?).ok()?;
-    if pid == own_pid {
+    let pid = i32::try_from(owner).ok()?;
+    if pid <= 0 || pid == own_pid {
         return None;
     }
     // SAFETY: `app` and `element` are +1 references created here; each is
@@ -2264,6 +2412,7 @@ mod own_click_through {
 fn accessibility_element_info_at_unguarded(
     x: i32,
     y: i32,
+    owner: i64,
 ) -> Option<(Option<String>, Option<String>)> {
     use std::ffi::c_void;
     use std::os::raw::c_char;
@@ -2375,7 +2524,7 @@ fn accessibility_element_info_at_unguarded(
             return None;
         }
 
-        let Some(element) = foreign_element_at(x, y) else {
+        let Some(element) = foreign_element_at(x, y, owner) else {
             release_attrs(attrs);
             return None;
         };
@@ -2701,7 +2850,9 @@ fn accessibility_cursor_type_at_unguarded(x: i32, y: i32) -> Option<String> {
             return None;
         }
 
-        let Some(element) = foreign_element_at(x, y) else {
+        let Some(element) = foreign_window_owner_at(x as f64, y as f64)
+            .and_then(|owner| foreign_element_at(x, y, owner))
+        else {
             CFRelease(role_attr);
             CFRelease(parent_attr);
             CFRelease(description_attr);
@@ -3069,7 +3220,56 @@ struct ListedWindow {
     bounds: (f64, f64, f64, f64),
 }
 
-/// Whether a press at `(x, y)` lands on the recorded window itself. Windows
+/// Mouse-down routing uses the actual hit window, including when another app
+/// has a click-through layer above the target. Never infer an owner from a
+/// stale position or another window of the same process.
+#[cfg(target_os = "macos")]
+fn mouse_down_window(x: i32, y: i32, event_window: u32) -> Option<ListedWindow> {
+    extern "C" {
+        fn clipy_mouse_down_window(x: f64, y: f64) -> u32;
+    }
+    // SAFETY: the AppKit shim takes and returns only scalar values.
+    let number = if event_window != 0 {
+        event_window
+    } else {
+        unsafe { clipy_mouse_down_window(x as f64, y as f64) }
+    };
+    if number == 0 {
+        return None;
+    }
+    mouse_down_target(
+        &listed_windows_front_to_back(),
+        number,
+        i64::from(std::process::id()),
+        x,
+        y,
+    )
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn mouse_down_target(
+    windows: &[ListedWindow],
+    number: u32,
+    own_pid: i64,
+    x: i32,
+    y: i32,
+) -> Option<ListedWindow> {
+    let (x, y) = (f64::from(x), f64::from(y));
+    windows.iter().copied().find(|w| {
+        let (left, top, width, height) = w.bounds;
+        number != 0
+            && w.number == number
+            && w.owner_pid > 0
+            && w.owner_pid != own_pid
+            && w.alpha > 0.0
+            && x >= left
+            && x < left + width
+            && y >= top
+            && y < top + height
+    })
+}
+
+/// Conservative rectangle test for the scroll tap. Windows
 /// are front to back, and the first one under the point takes the press,
 /// whatever its layer: another app's window, and any menu or popover (the
 /// recorded app's own included), is a separate window the video does not
@@ -3158,9 +3358,8 @@ fn listed_windows_front_to_back() -> Vec<ListedWindow> {
     }
 }
 
-/// Keeps a window-only take's evidence to the recorded window. The window
-/// list is read at most once per poll, and only when a press or key edge
-/// needs it.
+/// Keyboard focus is read at most once per poll, on demand. Mouse downs
+/// use the native hit window independently of keyboard focus.
 #[cfg(target_os = "macos")]
 struct WindowEvidenceScope {
     window_id: u32,
@@ -3182,18 +3381,6 @@ impl WindowEvidenceScope {
 
     fn windows(&mut self) -> &[ListedWindow] {
         self.listed.get_or_insert_with(listed_windows_front_to_back)
-    }
-
-    fn admits_press(&mut self, x: i32, y: i32) -> bool {
-        let window_id = self.window_id;
-        let own_pid = i64::from(std::process::id());
-        press_lands_on_window(
-            self.windows(),
-            window_id,
-            own_pid,
-            f64::from(x),
-            f64::from(y),
-        )
     }
 
     fn admits_keys(&mut self) -> bool {
@@ -3633,6 +3820,61 @@ mod tests {
             None,
             "right and bottom edges are exclusive"
         );
+    }
+
+    #[test]
+    fn native_mouse_button_edges_are_ordered_and_restricted_to_supported_buttons() {
+        let recorded: Vec<_> = [
+            (1, 0),
+            (2, 0),
+            (3, 1),
+            (4, 1),
+            (25, 4),
+            (26, 4),
+            (25, 5),
+            (22, 0),
+            (10, 0),
+        ]
+        .into_iter()
+        .filter_map(|(kind, button)| mac_button_change(kind, button))
+        .collect();
+        assert_eq!(
+            recorded,
+            [
+                (0, true),
+                (0, false),
+                (1, true),
+                (1, false),
+                (4, true),
+                (4, false)
+            ]
+        );
+        for kind in 0..64 {
+            assert_eq!(
+                (MOUSE_BUTTON_MASK >> kind) & 1 != 0,
+                mac_button_change(kind, 2).is_some()
+            );
+        }
+    }
+
+    #[test]
+    fn native_mouse_down_respects_the_actual_window_behind_click_through_layers() {
+        let all = (0.0, 0.0, 1512.0, 982.0);
+        let windows = [
+            listed(10, 55, 20, all), // opaque Dock surface covering the entire display
+            listed(90, 1, 25, all),  // Clipy's own overlay
+            listed(13, 3, 1, all),   // a different window of the recorded app
+            listed(7, 3, 0, (456.0, 173.0, 600.0, 332.0)),
+        ];
+        let hit = |number| mouse_down_target(&windows, number, 1, 770, 378);
+        assert_eq!(hit(7), Some(windows[3]));
+        assert_eq!(hit(13), Some(windows[2]));
+        assert_eq!(hit(10), Some(windows[0]));
+        for missing_or_own in [0, 90, 999] {
+            assert_eq!(hit(missing_or_own), None);
+        }
+        assert_eq!(mouse_down_target(&windows, 7, 1, 1056, 378), None);
+        assert_eq!(mouse_down_target(&[], 7, 1, 770, 378), None);
     }
 
     #[test]
