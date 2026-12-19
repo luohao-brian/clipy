@@ -130,6 +130,63 @@ fn timed(v: &Value, duration: u64) -> Option<Segment> {
     })
 }
 
+/// Streaming finals can contain several sentences in one utterance, or add
+/// punctuation absent from the utterance list. The planner sees sentence
+/// times only. Split at measured word boundaries when the entire text aligns.
+fn timed_sentences(text: &str, words: &[Segment]) -> Option<Vec<Segment>> {
+    let mut chars = text.char_indices().filter(|(_, c)| c.is_alphanumeric());
+    let mut sentences = Vec::new();
+    let mut start = 0;
+    let mut start_ms = None;
+    let mut last_end = 0;
+    let mut last_byte = 0;
+    for word in words {
+        let mut letters = word.text.chars().filter(|c| c.is_alphanumeric()).peekable();
+        if letters.peek().is_none() {
+            continue;
+        }
+        if word.start_ms < last_end || word.start_ms >= word.end_ms {
+            return None;
+        }
+        let mut first = true;
+        for letter in letters {
+            let (at, c) = chars.next()?;
+            if !c.eq_ignore_ascii_case(&letter) {
+                return None;
+            }
+            if first {
+                let between = &text[last_byte..at];
+                if let Some(begin) = start_ms {
+                    if between.contains(['。', '！', '？', '!', '?'])
+                        || (between.starts_with('.') && between.contains(char::is_whitespace))
+                    {
+                        sentences.push(Segment {
+                            start_ms: begin,
+                            end_ms: last_end,
+                            text: text[start..at].trim().to_owned(),
+                        });
+                        start = at;
+                        start_ms = None;
+                    }
+                }
+                start_ms.get_or_insert(word.start_ms);
+                first = false;
+            }
+            last_byte = at + c.len_utf8();
+        }
+        last_end = word.end_ms;
+    }
+    if sentences.is_empty() || chars.next().is_some() {
+        return None;
+    }
+    sentences.push(Segment {
+        start_ms: start_ms?,
+        end_ms: last_end,
+        text: text[start..].trim().to_owned(),
+    });
+    Some(sentences)
+}
+
 fn final_result(backend: Backend, body: &Value, duration: u64) -> Result<Recognition> {
     let r = &body["result"];
     let text = r["text"]
@@ -140,9 +197,7 @@ fn final_result(backend: Backend, body: &Value, duration: u64) -> Result<Recogni
     let mut segments = Vec::new();
     let mut words = Vec::new();
     for utterance in r["utterances"].as_array().into_iter().flatten() {
-        if let Some(s) = timed(utterance, duration) {
-            segments.push(s);
-        }
+        let first_word = words.len();
         words.extend(
             utterance["words"]
                 .as_array()
@@ -150,16 +205,25 @@ fn final_result(backend: Backend, body: &Value, duration: u64) -> Result<Recogni
                 .flatten()
                 .filter_map(|v| timed(v, duration)),
         );
+        if let Some(s) = timed(utterance, duration) {
+            if let Some(parts) = timed_sentences(&s.text, &words[first_word..]) {
+                segments.extend(parts);
+            } else {
+                segments.push(s);
+            }
+        }
     }
     // Never lose the provider's complete final text to a partial timeline.
     let combined: String = segments.iter().map(|s| s.text.as_str()).collect();
     let compact = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     if compact(&combined) != compact(text) {
-        segments = vec![Segment {
-            start_ms: 0,
-            end_ms: duration,
-            text: text.to_owned(),
-        }];
+        segments = timed_sentences(text, &words).unwrap_or_else(|| {
+            vec![Segment {
+                start_ms: 0,
+                end_ms: duration,
+                text: text.to_owned(),
+            }]
+        });
     }
     Ok(Recognition {
         transcript: Transcript {
@@ -365,6 +429,61 @@ mod tests {
             900
         )
         .is_err());
+    }
+
+    #[test]
+    fn merged_live_sentences_use_word_times_with_or_without_utterance_punctuation() {
+        let text = "请看蓝块。现在看红块！最后看绿块。";
+        for utterance in [text, "请看蓝块现在看红块最后看绿块"] {
+            let body = json!({"result":{"text":text, "utterances":[{
+                "text":utterance,"start_time":0,"end_time":17000,"words":[
+                    {"text":"请看","start_time":120,"end_time":620},
+                    {"text":"蓝块","start_time":620,"end_time":3500},
+                    {"text":"现在看","start_time":5012,"end_time":6012},
+                    {"text":"红块","start_time":6012,"end_time":9900},
+                    {"text":"最后看","start_time":10972,"end_time":11972},
+                    {"text":"绿块","start_time":11972,"end_time":15400}
+                ]
+            }]}});
+            let result = final_result(Backend::AgentPlan, &body, 17000).unwrap();
+            let parts: Vec<_> = result
+                .transcript
+                .segments
+                .iter()
+                .map(|s| (s.start_ms, s.end_ms, s.text.as_str()))
+                .collect();
+            assert_eq!(
+                parts,
+                [
+                    (120, 3500, "请看蓝块。"),
+                    (5012, 9900, "现在看红块！"),
+                    (10972, 15400, "最后看绿块。"),
+                ]
+            );
+            assert_eq!(result.words.len(), 6);
+        }
+    }
+
+    #[test]
+    fn unreliable_word_times_preserve_the_original_utterance() {
+        let text = "库存不足。提交成功。";
+        for (last, ms) in [("提交", 2400), ("删除成功", 2400), ("提交成功", 500)] {
+            let body = json!({"result":{"text":text,"utterances":[{
+                "text":text,"start_time":90,"end_time":4100,"words":[
+                    {"text":"库存不足","start_time":200,"end_time":1800},
+                    {"text":last,"start_time":ms,"end_time":4000}
+                ]
+            }]}});
+            let result = final_result(Backend::AgentPlan, &body, 4300).unwrap();
+            assert_eq!(
+                result.transcript.segments,
+                [Segment {
+                    text: text.to_string(),
+                    start_ms: 90,
+                    end_ms: 4100
+                }]
+            );
+        }
     }
 
     #[test]
