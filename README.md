@@ -1,4 +1,4 @@
-# Clipy Local · Mac 中文版
+# Clipy Local · 中文版
 
 Clipy Local 在本机保留关键截图和带时间戳的文字资料。应用、CLI 和 Skill 共用设置。在列表中分别配置方舟 Agent Plan（默认）和方舟 API。列表中「当前」一列决定录制器和 CLI 使用的语音与文本服务。只有用户所选服务接收相应数据。
 
@@ -6,7 +6,7 @@ Clipy Local 在本机保留关键截图和带时间戳的文字资料。应用�
 
 这个仓库将 [Clipy 桌面端](https://github.com/clipy-recorder/clipy) 和 [Clipy CLI](https://github.com/clipy-recorder/clipy-cli) 的社区源码整合在同一个 Git 工作区。直接修改 `desktop/`、`cli/`、[Skill](cli/skills/clipy/SKILL.md) 和 `plugins/`，在根目录构建、测试和提交。CLI 使用桌面端的 Rust 语音识别程序。
 
-本机版面向 Apple Silicon Mac。准备 Git 2.43+、Python 3.10+、Node.js 22+、pnpm 10、稳定版 Rust 和 Xcode 命令行工具。导入视频需要本机 FFmpeg。首次构建要联网下载公开源码与依赖。
+以下构建步骤适用于 Apple Silicon Mac。准备 Git 2.43+、Python 3.10+、Node.js 22+、pnpm 10、稳定版 Rust 和 Xcode 命令行工具。导入视频需要本机 FFmpeg。首次构建要联网下载公开源码与依赖。
 
 ```bash
 git clone https://github.com/luohao-brian/clipy.git
@@ -20,6 +20,12 @@ npm run build:local
 构建得到 `desktop/src-tauri/target/release/bundle/macos/Clipy Local.app` 和 `cli/dist/`。开发中可单独执行 `npm run build:desktop` 或 `npm run build:cli`。在根目录用 `node cli/dist/index.js --version` 核对命令行版本。[CLI 安装说明](cli/README.md)介绍了本地打包。通用 Skill 从 `cli/skills/clipy/SKILL.md` 安装到 `~/.agents/skills/clipy/SKILL.md`。
 
 首次运行 `npm run setup:local` 会恢复锁定版本的公共图标、提示音、分割模型和测试媒体。它们仅保存在被忽略的本地路径。再次执行 `npm run assets` 可补齐缺失资源，已修改的文件会保留并提示检查。
+
+## 在 CUA 桌面使用
+
+Linux X11 和 Windows 桌面可以安装本地版应用、CLI、Skill 和 stdio MCP 服务。在同一桌面调用 `environment_software` 查找 `clipy`，用 `mcp_list_tools` 传入 `{"server_id":"clipy"}` 即可查看工具。首次调用 `open_app` 启动录制器，首次录制需在该桌面确认允许。录制和导入结果保存在该桌面的资料库。每台桌面有各自的模型配置和授权。
+
+[CLI 和 MCP 说明](cli/README.md)列出了调用参数、打包安装步骤，以及轻量模式和完整模式的区别。
 
 ## 录制与设置
 
@@ -36,7 +42,7 @@ npm run build:local
 
 读取时用 `clipy context read "/绝对路径/recording.arec" --json` 检查 `storageMode`、`videoRetained`、`storageWarning` 和正文中的处理状态。轻量录制没有原片是正常情况。按相对路径核对截图，结合 `frames.json` 和 `recording.cursor.json`（如有）还原时间顺序。仅在视频存在并获授权时回看，截图之间的变化无法从静帧推断。
 
-目录整体迁移可保留相对链接。Mac 录制期间，已开启的麦克风与系统音频混音后每 200 毫秒一包发送。全程静音跳过识别。中间结果暂存于本次录制目录的 transcript.live.json，结束时清理。停止后写入最终转写与词级时间。取消会停止后续发送，已发出的音频无法撤回。识别失败保留本机视频，可手动重试。已有字幕可用 `clipy context import /路径/视频.mp4 --transcript /路径/字幕.srt` 跳过转写。已有资料用 `clipy context read /路径/recording.arec` 在本机直接读取。
+目录整体迁移可保留相对链接。录制期间，已开启的麦克风与系统音频混音后每 200 毫秒一包发送。全程静音跳过识别。中间结果暂存于本次录制目录的 transcript.live.json，结束时清理。停止后写入最终转写与词级时间。取消会停止后续发送，已发出的音频无法撤回。识别失败保留本机视频，可手动重试。已有字幕可用 `clipy context import /路径/视频.mp4 --transcript /路径/字幕.srt` 跳过转写。已有资料用 `clipy context read /路径/recording.arec` 在本机直接读取。
 
 选中的点击和语音关联点击各取前后两帧。前帧取按下前 80 毫秒，后帧取松开后 560 毫秒，遇到下一次点击或录制结束会提前截取。实际解码时间落在错误一侧时会标明缺口。`frames.json` 中的 `clickAtMs` 指点击，`frameTimeMs` 指视频实际帧，`clickPhase` 区分前后。间隔过短、长动画或异步请求可能需要回看原视频。
 
