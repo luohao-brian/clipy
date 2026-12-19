@@ -17,6 +17,7 @@
     "build:desktop": "npm run assets && cd desktop && pnpm run tauri:build",
     "build:cli": "npm --prefix cli run build",
     "build:local": "npm run build:desktop && npm run build:cli",
+    "install:mac": "/usr/bin/python3 desktop/scripts/sign-local-macos.py --install 'desktop/src-tauri/target/release/bundle/macos/Clipy Local.app'",
     "test:maintenance": "python3 -B -m unittest discover -s tools -v",
     "test:local": "npm run assets && (cd desktop && pnpm test) && npm --prefix cli test && node --test scripts/install-desktop.test.mjs && npm run test:plugins && npm run test:maintenance",
     "privacy": "python3 tools/privacy.py audit"

@@ -1,9 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
-import { desktopPaths, environmentRecord } from "./install-desktop.mjs";
+import { desktopPaths, environmentRecord, installIdentity } from "./install-desktop.mjs";
 
 for (const platform of ["linux", "win32"]) {
+  test(platform + " upgrades keep the installed profile and reject a changed app identity", () => {
+    const home = join("/", "Test User");
+    const env = { LOCALAPPDATA: join(home, "Local"), APPDATA: join(home, "Roaming"), XDG_DATA_HOME: join(home, "data") };
+    const { app } = desktopPaths(home, env, platform);
+    const native = { identifier: "online.clipy.local", edition: "local" };
+    const identity = installIdentity(home, env, platform, app, native);
+    const base = platform === "win32" ? env.APPDATA : env.XDG_DATA_HOME;
+    assert.equal(identity.data, join(base, native.identifier));
+    assert.deepEqual(installIdentity(home, env, platform, app, native, identity), identity);
+    for (const changed of [{ identifier: "online.clipy.local.dev" }, { edition: "cloud" }]) {
+      assert.throws(() => installIdentity(home, env, platform, app, { ...native, ...changed }, identity), /身份/);
+    }
+    const moved = { ...env, APPDATA: join(home, "moved"), XDG_DATA_HOME: join(home, "moved") };
+    assert.throws(() => installIdentity(home, moved, platform, app, native, identity), /授权目录/);
+    assert.throws(() => installIdentity(home, env, platform, join(app, "v2"), native, identity), /授权目录/);
+    assert.throws(() => installIdentity(home, env, platform, identity.data, native), /授权目录/);
+  });
+
   test(platform + " installs a user-scoped CUA stdio server with absolute, separate arguments", () => {
     const home = join("/", "Test User");
     const env = { LOCALAPPDATA: join(home, "Local"), APPDATA: join(home, "Roaming"), XDG_DATA_HOME: join(home, "data") };

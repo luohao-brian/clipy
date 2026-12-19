@@ -354,6 +354,22 @@ fn linux_registers_scheme_at_runtime(appimage: bool, executable: &std::path::Pat
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Let the per-user installer verify the actual embedded Tauri identity
+    // before replacing an app. No windows, single-instance event or user data.
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new("--clipy-install-identity"))
+    {
+        println!(
+            "{}",
+            serde_json::json!({
+                "identifier": context.config().identifier,
+                "edition": if edition::CLOUD { "cloud" } else { "local" },
+            })
+        );
+        return;
+    }
+
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with(tracing_subscriber::fmt::layer())
@@ -963,7 +979,7 @@ pub fn run() {
 
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Clipy desktop")
         .run(|app, event| {
             // Both quit routes land here — the tray's Quit item calls

@@ -15,6 +15,8 @@ npm run setup:local
 # 新 Mac 首次创建签名身份
 /usr/bin/python3 desktop/scripts/sign-local-macos.py --init
 npm run build:local
+# 完成录制并退出旧版后，安装本次构建
+npm run install:mac
 ```
 
 构建得到 `desktop/src-tauri/target/release/bundle/macos/Clipy Local.app` 和 `cli/dist/`。开发中可单独执行 `npm run build:desktop` 或 `npm run build:cli`。在根目录用 `node cli/dist/index.js --version` 核对命令行版本。[CLI 安装说明](cli/README.md)介绍了本地打包。通用 Skill 从 `cli/skills/clipy/SKILL.md` 安装到 `~/.agents/skills/clipy/SKILL.md`。
@@ -53,6 +55,8 @@ Linux X11 和 Windows 桌面可以安装本地版应用、CLI、Skill 和 stdio 
 「辅助功能」用于读取点击位置的控件信息、自动粘贴等可选功能。可在设置向导末页手动打开系统设置。macOS 可能将它列在「隐私与安全性 → 设备控制和数据访问」。它不会阻挡录屏、转写或完成向导。
 
 早期临时签名的权限可能绑定旧程序的哈希，所以系统开关开启时，新进程仍可能被拒绝。各项授权独立保存。只有需要上述可选功能且确认旧授权失效时，才需要在对应列表中移除旧的 Clipy Local，重新添加 `/Applications/Clipy Local.app` 并按系统提示确认。已经可用的录屏权限可保持原样。
+
+同一台 Mac 升级时复用本机签名，无需再次初始化。`npm run install:mac` 只安装本地版，替换前验证新旧应用的标识、证书要求和签名，目标固定为 `/Applications/Clipy Local.app`。身份不一致时会保留旧应用，请恢复原签名身份后再构建。安装器不会重置系统权限，也不会把首次使用、已撤销或拒绝的授权改成允许。[Linux 和 Windows 的升级说明](cli/README.md#打包并安装到-linux-或-windows)涵盖用户数据和 MCP 注册。
 
 ## 数据流
 

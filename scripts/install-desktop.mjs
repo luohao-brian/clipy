@@ -2,12 +2,31 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { chmod, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const marker = ".clipy-local-install.json";
+const product = "online.clipy.local";
 const win = process.platform === "win32";
 const executable = win ? "clipy-desktop.exe" : "clipy-desktop";
+
+// Tauri's app_data_dir is per user and identifier, never per release. Both
+// "granted" and "denied" belong to that profile. Never ship or copy a decision.
+export function installIdentity(home, env, platform, app, native, previous) {
+  const base = platform === "win32" ? env.APPDATA :
+    env.XDG_DATA_HOME && isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : join(home, ".local", "share");
+  if (!base || !isAbsolute(base) || native.identifier !== product || native.edition !== "local")
+    throw Error("安装包身份或用户数据目录不符，已保留现有安装和授权");
+  const identity = { identifier: product, app, data: join(base, product) };
+  const contains = (a, b) => {
+    const path = relative(a, b);
+    return !isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep);
+  };
+  if (contains(app, identity.data) || contains(identity.data, app) ||
+      previous && Object.keys(identity).some(key => identity[key] !== previous[key]))
+    throw Error("升级会改变应用或授权目录，已保留现有安装和授权");
+  return identity;
+}
 
 export function desktopPaths(home, env, platform) {
   const windows = platform === "win32";
@@ -46,6 +65,7 @@ async function inventory(dir, root = true) {
   const result = {};
   for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
     if (root && entry.name === marker) continue;
+    if (entry.name.toLowerCase() === "agent-consent.json") throw Error("安装包不能包含录制授权");
     const file = join(dir, entry.name);
     if (entry.isDirectory()) result[entry.name] = await inventory(file, false);
     else if (entry.isFile()) result[entry.name] = await hash(file);
@@ -59,7 +79,7 @@ async function verifyOwned(paths) {
   if (installed && !installed.isDirectory()) throw Error("安装目标不是普通目录");
   if (installed && !(await inspect(join(paths.app, marker)))?.isFile()) throw Error("现有目录不属于 Clipy Local 安装器");
   const note = installed && JSON.parse(await readFile(join(paths.app, marker), "utf8"));
-  if (installed && (note.product !== "online.clipy.local" || JSON.stringify(note.files) !== JSON.stringify(await inventory(paths.app))))
+  if (installed && (note.product !== product || JSON.stringify(note.files) !== JSON.stringify(await inventory(paths.app))))
     throw Error("已保留被修改的应用目录");
   for (const [name, path] of Object.entries(paths)) {
     if ((await inspect(dirname(path)))?.isSymbolicLink()) throw Error("安装目录为符号链接");
@@ -73,7 +93,7 @@ async function verifyOwned(paths) {
     // doctor also exits with 1 when no model credentials have been supplied.
     if (![0, 1].includes(doctor.status) || JSON.parse(doctor.stdout).app !== null) throw Error("请先退出 Clipy Local");
   }
-  return !!note;
+  return note;
 }
 
 function shortcut(path, app) {
@@ -84,7 +104,7 @@ function shortcut(path, app) {
     { env, windowsHide: true, timeout: 15000 });
 }
 
-async function stage(paths, tmp, bundle) {
+async function stage(paths, tmp, bundle, previous) {
   const packaged = join(bundle, "app");
   await inventory(packaged);
   await cp(packaged, tmp.app, { recursive: true, force: false, errorOnExist: true });
@@ -101,6 +121,8 @@ async function stage(paths, tmp, bundle) {
   if (!run(win ? join(tmp.app, "ffmpeg.exe") : "/usr/bin/ffmpeg", ["-version"]).startsWith("ffmpeg version"))
     throw Error("缺少 FFmpeg");
   if (!win && run("/usr/bin/ldd", [join(tmp.app, executable)]).includes("not found")) throw Error("桌面端缺少共享库，请先检查 ldd");
+  const native = JSON.parse(run(join(tmp.app, executable), ["--clipy-install-identity"]));
+  const identity = installIdentity(homedir(), process.env, process.platform, paths.app, native, previous?.identity);
   const quote = path => "'" + path.replaceAll("'", "'\\''") + "'";
   const script = win ? '@echo off\r\n"' + process.execPath + '" "' + cli + '" %*\r\n'
     : '#!/bin/sh\nexec ' + quote(process.execPath) + " " + quote(cli) + ' "$@"\n';
@@ -113,7 +135,7 @@ async function stage(paths, tmp, bundle) {
   }
   await writeFile(tmp.skill, await readFile(join(tmp.app, "SKILL.md")), { mode: 0o600, flag: "wx" });
   await writeFile(tmp.record, JSON.stringify(environmentRecord(paths, version, process.execPath, process.platform)) + "\n", { mode: 0o600, flag: "wx" });
-  const note = { product: "online.clipy.local", files: await inventory(tmp.app) };
+  const note = { product, identity, files: await inventory(tmp.app) };
   for (const k of Object.keys(paths)) if (k !== "app") note[k] = await hash(tmp[k]);
   await writeFile(join(tmp.app, marker), JSON.stringify(note), { flag: "wx", mode: 0o600 });
 }
@@ -123,22 +145,22 @@ export async function installDesktop(bundle, remove = false) {
     throw Error("需要 Windows 或 Linux 和 Node 22+");
   const paths = desktopPaths(homedir(), process.env, process.platform);
   const id = randomUUID(), temporary = {}, installed = [], saved = [];
-  const exists = await verifyOwned(paths);
-  if (!exists && remove) throw Error("没有本安装器维护的 Clipy Local");
+  const previous = await verifyOwned(paths);
+  if (!previous && remove) throw Error("没有本安装器维护的 Clipy Local");
   try {
     if (!remove) {
       for (const [key, path] of Object.entries(paths)) {
         await mkdir(dirname(path), { recursive: true, mode: 0o700 });
         temporary[key] = path + "." + id + (win && key === "shortcut" ? ".lnk" : "");
       }
-      await stage(paths, temporary, bundle);
+      await stage(paths, temporary, bundle, previous);
       // The recorder checks that its library is reachable before writing.
       // A new desktop may have no Movies folder. Keep existing preferences intact.
       await mkdir(join(homedir(), "Movies", "Clipy"), { recursive: true, mode: 0o700 });
     }
     for (const [key, path] of Object.entries(paths).reverse()) {
       if (!await inspect(path)) continue;
-      if (!exists) throw Error("目标已存在 " + path);
+      if (!previous) throw Error("目标已存在 " + path);
       const backup = path + "." + id + ".old";
       await rename(path, backup);
       saved.push([path, backup]);

@@ -46,6 +46,8 @@ node scripts/package-desktop.mjs win32 "$RELEASE" "$OUTPUT" "$FFMPEG_DIR"
 
 将输出目录传到目标桌面，核对文件哈希，在该目录执行 `node install-desktop.mjs install`。应用、启动器、菜单入口、Skill 和用户级 CUA 记录会一同安装。打开新会话后执行 `clipy --version` 并核对 MCP 工具。升级或卸载前退出空闲的 Clipy Local。卸载命令为 `node install-desktop.mjs uninstall`，保留录制、设置和授权。若安装文件已被手动修改，安装器会停止并保留文件。
 
+日常升级在同一用户下直接执行新包的 `install`。安装器会在替换前读取暂存程序内嵌的应用标识和版本类型，确认是 `online.clipy.local` 的本地版，并校验固定的安装和用户数据路径。Linux 使用 `$XDG_DATA_HOME/online.clipy.local`（默认 `~/.local/share/online.clipy.local`），Windows 使用 `%APPDATA%\online.clipy.local`。应用内的录制选择保存在其中的 `agent-consent.json`。升级保留允许或拒绝的选择，安装包不能携带此文件。首次录制仍需确认。更换用户、数据目录或系统隐私策略后应重新核对实际授权。
+
 ## 保存方式
 
 新录制默认使用轻量模式。在「设置 → 偏好设置 → 录制文件 → 保存方式」可切换完整模式。录制开始时确定本条设置，既有录制不受影响。轻量模式在转写、选帧、截图和 AREC 校验成功后移除 MP4，保留截图、转写和结构化 JSON。异常、缺帧或处理不完整时保留视频。完整模式始终保留视频。录制开启独立会议音轨时，等待会议处理成功再清理视频，会议分轨单独保留。
