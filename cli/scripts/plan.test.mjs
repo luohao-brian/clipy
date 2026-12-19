@@ -4,6 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+const support = process.platform === "linux" ? ".local/share" : process.platform === "win32" ? "AppData/Roaming" : "Library/Application Support";
+const isolated = home => ({ HOME: home, USERPROFILE: home, APPDATA: join(home, support), SystemRoot: process.env.SystemRoot });
 const run = (...args) => spawnSync(process.execPath, ["dist/index.js", ...args, "--json"], {
   encoding: "utf8", timeout: 8000, env: { ...process.env, CLIPY_MODEL_BASE_URL: "https://invalid.invalid", CLIPY_TRANSCRIBE: "openai", CLIPY_API_URL: "https://invalid.invalid" }
 });
@@ -54,12 +56,12 @@ test("ARK API speech cannot reuse a Plan key", () => {
 test("one provider controls both routes, compatible old profiles only", t => {
   const home = mkdtempSync(join(tmpdir(), "clipy-profile-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const dir = join(home, "Library/Application Support/online.clipy.local");
+  const dir = join(home, support, "online.clipy.local");
   mkdirSync(dir, { recursive: true });
   const doctor = profile => {
     writeFileSync(join(dir, "agent-plan.json"), JSON.stringify(profile));
     return spawnSync(process.execPath, ["dist/index.js", "doctor", "--json"], {
-      encoding: "utf8", timeout: 8000, env: { HOME: home, ARK_AGENT_PLAN_API_KEY: "dummy-plan", ARK_API_KEY: "dummy-api", ARK_TTS_X_API_KEY: "dummy-speech" }
+      encoding: "utf8", timeout: 8000, env: { ...isolated(home), ARK_AGENT_PLAN_API_KEY: "dummy-plan", ARK_API_KEY: "dummy-api", ARK_TTS_X_API_KEY: "dummy-speech" }
     });
   };
   const ids = { model: "doubao-seed-2-1-lite-260915", apiModel: "glm-5-3-flash-260828" };
@@ -131,11 +133,11 @@ test("light import drops only the private copy, full keeps a playable copy, erro
 
 test("library defaults, local pin and user preferences agree with the app", () => {
   const home = mkdtempSync(join(tmpdir(), "clipy-home-"));
-  const profile = join(home, "Library/Application Support/online.clipy.local");
+  const profile = join(home, support, "online.clipy.local");
   mkdirSync(profile, {recursive:true});
   const root = () => {
     const res = spawnSync(process.execPath, ["dist/index.js", "doctor", "--json"], {
-      env: { HOME: home, PATH: process.env.PATH }, encoding: "utf8", timeout: 8000,
+      env: { ...isolated(home), PATH: process.env.PATH }, encoding: "utf8", timeout: 8000,
     });
     return JSON.parse(res.stdout).recordings;
   };
@@ -148,4 +150,52 @@ test("library defaults, local pin and user preferences agree with the app", () =
     writeFileSync(join(profile, "settings.json"), JSON.stringify({recordings_location:{folder:null}}));
     assert.equal(root(), profile);
   } finally { rmSync(home, { recursive:true, force:true }); }
+});
+
+function mcp(...calls) {
+  const requests = [{ method: "initialize", params: { protocolVersion: "2025-06-18" } },
+    { method: "notifications/initialized" }, { method: "tools/list" },
+    ...calls.map(([name, args]) => ({ method: "tools/call", params: { name, arguments: args } }))];
+  const input = requests.map((r, id) => JSON.stringify({ jsonrpc: "2.0", ...(id === 1 ? {} : { id }), ...r })).join("\n") + "\n";
+  const { status, stdout } = spawnSync(process.execPath, ["dist/index.js", "mcp"], { input, encoding: "utf8", timeout: 20000 });
+  assert.equal(status, 0);
+  const results = stdout.trim().split("\n").map(line => JSON.parse(line));
+  assert.deepEqual(results.map(r => r.id), requests.map((_, i) => i).filter(i => i !== 1));
+  return results.map(r => r.result);
+}
+
+test("stdio MCP exposes the Local workflow, validates recording scopes and never takes credentials", () => {
+  const [init, list, ...denied] = mcp(
+    ["start_recording", {}], ["start_recording", { window: "1", display: "2" }],
+    ["record", { window: "3", seconds: 1801 }], ["mark", { text: "note" }],
+    ["abort_recording", { recordingId: "abc" }], ["stop_recording", {}],
+    ["import_video", { path: "https://invalid.invalid/a.mp4" }],
+    ["read_arec", { path: "\\\\share\\file.arec" }], ["doctor", { apiKey: "secret" }]);
+  assert.equal(init.serverInfo.name, "clipy");
+  assert.equal(init.protocolVersion, "2025-06-18");
+  assert.deepEqual(list.tools.map(t => t.name).sort(), ["abort_recording", "doctor", "import_video", "job_status",
+    "list_recordings", "list_sources", "mark", "open_app", "read_arec", "record", "recording_status",
+    "start_recording", "stop_recording"]);
+  assert.equal(list.tools.every(t => t.inputSchema.type === "object" && !t.inputSchema.additionalProperties), true);
+  for (const r of denied) assert.equal(r.isError, true);
+  assert.doesNotMatch(JSON.stringify(denied), /secret/);
+});
+
+test("stdio reads AREC in pages without splitting Unicode or requiring a running desktop", t => {
+  const path = mkdtempSync(join(tmpdir(), "clipy-mcp-"));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  const content = "录".repeat(11999) + "🎬结束";
+  writeFileSync(join(path, "recording.arec"), content);
+  const pages = mcp(["read_arec", { path }], ["read_arec", { path, offset: 11999 }]).slice(2)
+    .map(r => JSON.parse(r.content[0].text));
+  assert.equal(pages[0].nextOffset, 11999);
+  assert.equal(pages[1].nextOffset, null);
+  assert.equal(pages[0].content + pages[1].content, content);
+});
+
+test("terminal-only clients can discover and call the same stdio tools", () => {
+  assert.equal(JSON.parse(run("list").stdout).length, 13);
+  assert.equal(JSON.parse(run("describe", "record").stdout).inputSchema.properties.seconds.maximum, 1800);
+  assert.equal(JSON.parse(run("call", "doctor").stdout).local, true);
+  assert.equal(run("call", "abort_recording", "{}").status, 2);
 });

@@ -21,7 +21,6 @@
  */
 
 import { readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { createConnection } from "node:net";
 
@@ -71,12 +70,7 @@ export const MIN_BRIDGE_APP_VERSION = "0.1.41";
 const UPDATE_HINT =
   "your installed Clipy app may predate the agent bridge — update via https://clipy.online/download";
 
-/** Where the desktop apps keep their per-user data: the parent of the
- *  `Clipy` and `Clipy Local` discovery folders. */
-function appSupportDir(platform: NodeJS.Platform = process.platform): string {
-  if (platform === "win32") return process.env.APPDATA?.trim() || join(homedir(), "AppData", "Roaming");
-  return join(homedir(), "Library", "Application Support");
-}
+import { appSupportDir, localEndpoint } from "./local/platform.js";
 
 export function bridgeFilePath(edition: BridgeEdition = "cloud", platform: NodeJS.Platform = process.platform): string {
   if (edition === "local") {
@@ -86,12 +80,12 @@ export function bridgeFilePath(edition: BridgeEdition = "cloud", platform: NodeJ
   return join(appSupportDir(platform), "Clipy", "agent-bridge.json");
 }
 
-/** The desktop app (Mac or Windows) can answer here without an explicit file. */
+/** The desktop app can answer here without an explicit file. */
 function desktopAppPlatform(platform: NodeJS.Platform = process.platform): boolean {
-  return platform === "darwin" || platform === "win32";
+  return platform === "darwin" || platform === "win32" || platform === "linux";
 }
 
-/** Whether an app could answer for this edition here: macOS or Windows, or an explicit file. */
+/** Whether an app could answer for this edition here: supported desktop platform or an explicit file. */
 export function bridgeApplicable(edition: BridgeEdition, platform: NodeJS.Platform = process.platform): boolean {
   const override = edition === "local" ? process.env.CLIPY_LOCAL_BRIDGE_FILE : process.env.CLIPY_BRIDGE_FILE;
   return desktopAppPlatform(platform) || !!override?.trim();
@@ -156,7 +150,7 @@ function readLocalBridgeInfo(): BridgeInfo {
   const path = bridgeFilePath("local");
   if (!bridgeApplicable("local")) {
     throw new BridgeUnavailableError(
-      "--source mac-screen with --local records through the Clipy desktop app, which runs on macOS and Windows. Record with the CLI's own recorder instead: clipy record --local --max 60",
+      "请在 macOS、Windows 或 Linux 上打开 Clipy Local。",
     );
   }
   let raw: string;
@@ -174,7 +168,7 @@ function readLocalBridgeInfo(): BridgeInfo {
   if (!info.socketPath || !info.token || typeof info.pid !== "number") {
     throw new BridgeUnavailableError(`the agent bridge file at ${path} is incomplete (missing socketPath, token or pid). Restart Clipy Local.`);
   }
-  if (info.edition !== "local" || info.socketPath !== join(appSupportDir(), "online.clipy.local", "agent-bridge.sock")) {
+  if (info.edition !== "local" || !localEndpoint(info.socketPath) || info.localTakes !== true || info.protocolVersion < 4) {
     // Never drive an app that uploads from a --local command.
     throw new BridgeUnavailableError(
       `the agent bridge at ${path} is not Clipy Local's (edition ${info.edition ?? "cloud"}), and --local never records through an app that uploads. ${LOCAL_APP_HINT}.`,
@@ -495,10 +489,7 @@ export function resolveFromSources(
       }
     }
     if (matches.length === 0) {
-      const available = sources.windows.map((w) => `  ${w.id}  ${windowLabel(w)}`).join("\n");
-      throw new Error(
-        `no window matches "${q}". Available windows (clipy sources):\n${available || "  (none)"}`,
-      );
+      throw new Error("未找到目标窗口。请重新筛选窗口并确认 ID。");
     }
     if (matches.length > 1) {
       const list = matches.map((w) => `  ${w.id}  ${windowLabel(w)}`).join("\n");
@@ -542,7 +533,7 @@ export function bridgeRequest(
   const localApp = info.edition === "local";
   const app = bridgeAppName(info);
   const appTitle = localApp ? "Clipy Local" : "The Clipy app";
-  const timeoutMs = cmd === "stop" ? (local ? LOCAL_STOP_TIMEOUT_MS : STOP_TIMEOUT_MS) : REQUEST_TIMEOUT_MS;
+  const timeoutMs = cmd === "start" ? 60_000 : cmd === "stop" ? (local ? LOCAL_STOP_TIMEOUT_MS : STOP_TIMEOUT_MS) : REQUEST_TIMEOUT_MS;
   // The official app keeps a take on this computer only when asked, on every start.
   const payload = cmd === "start" && local && !localApp ? { ...args, local: true } : args;
   return new Promise((resolvePromise, reject) => {

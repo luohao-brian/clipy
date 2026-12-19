@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { appData } from "./platform.js";
 import { pipeline } from "node:stream/promises";
 import type { Deps, LocalConfig, TranscribeResult } from "./ports.js";
 
@@ -14,7 +15,7 @@ type Provider = keyof typeof routes;
 type Profile = { model: string; apiModel: string; provider: Provider };
 const lite = "doubao-seed-2-1-lite-260915";
 const defaults: Profile = { model: lite, apiModel: lite, provider: "ark-agent-plan" };
-export const profile = join(homedir(), "Library/Application Support/online.clipy.local/agent-plan.json");
+export const profile = join(appData, "agent-plan.json");
 function recordingRoot(): string {
   const dir = dirname(profile);
   const settings = (file: string) => {
@@ -27,8 +28,11 @@ function recordingRoot(): string {
   return stored === undefined ? join(homedir(), "Movies/Clipy") : dir;
 }
 export const recordings = recordingRoot();
-export const ffmpeg = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].find(existsSync);
-export const helper = fileURLToPath(new URL("./clipy-plan-asr", import.meta.url));
+const bin = dirname(fileURLToPath(import.meta.url));
+const exe = process.platform === "win32" ? ".exe" : "";
+export const helper = join(bin, "clipy-plan-asr" + exe);
+export const ffmpeg = (process.platform === "darwin" ? ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"]
+  : process.platform === "win32" ? [join(bin, "ffmpeg.exe")] : [join(bin, "ffmpeg"), "/usr/bin/ffmpeg"]).find(existsSync);
 
 function readProfile(): Profile {
   const valid = (id: unknown) => typeof id === "string" && [lite, "deepseek-v4-1-flash-261017", "glm-5-3-flash-260828"].includes(id);
@@ -59,9 +63,22 @@ const slots = {
 function readKey(slot: keyof typeof slots) {
   const [account, service, env] = slots[slot];
   try {
-    const key = execFileSync("/usr/bin/security",
-      ["find-generic-password", "-a", account, "-s", service, "-w"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const options = { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true, timeout: 5000 } as const;
+    let key = "";
+    if (process.platform === "darwin") {
+      key = execFileSync("/usr/bin/security", ["find-generic-password", "-a", account, "-s", service, "-w"],
+        { ...options, stdio: [...options.stdio] }).trim();
+    } else if (process.platform === "linux") {
+      key = execFileSync("/usr/bin/secret-tool", ["lookup", "service", service, "account", account],
+        { ...options, stdio: [...options.stdio] }).trim();
+    } else if (process.platform === "win32" && existsSync(join(appData, service + ".dpapi"))) {
+      const ps = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+      key = execFileSync(ps, ["-NoProfile", "-NonInteractive", "-Command",
+        "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; " +
+        "$b=[IO.File]::ReadAllBytes((Join-Path $env:APPDATA 'online.clipy.local\\" + service + ".dpapi')); " +
+        "[Console]::Write([Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect($b,$null,'CurrentUser')))"],
+        { ...options, stdio: [...options.stdio] }).trim();
+    }
     if (key) return key;
   } catch { /* Only consult the environment variable for this exact credential. */ }
   return process.env[env]?.trim() ?? "";
@@ -103,9 +120,9 @@ export const transcribe: Deps["transcribe"] = async (input, cfg, options) => {
   const audio = spawn(ffmpeg, ["-nostdin", "-loglevel", "error", "-protocol_whitelist", "file,pipe",
     "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg", "-i", input,
     "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"],
-    { signal, env: {}, stdio: ["ignore", "pipe", "ignore"] });
+    { signal, windowsHide: true, env: {}, stdio: ["ignore", "pipe", "ignore"] });
   const env = cfg.kind === "ark-api" ? "ARK_TTS_X_API_KEY" : "ARK_AGENT_PLAN_API_KEY";
-  const asr = spawn(helper, [cfg.kind], { signal, stdio: ["pipe", "pipe", "pipe"], env: { [env]: cfg.apiKey } });
+  const asr = spawn(helper, [cfg.kind], { signal, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], env: { [env]: cfg.apiKey } });
   let text = "";
   asr.stdout.setEncoding("utf8").on("data", chunk => { text += chunk; });
   asr.stderr.resume();

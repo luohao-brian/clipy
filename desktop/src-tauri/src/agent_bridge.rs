@@ -153,6 +153,7 @@ struct AgentSession {
     journal_path: PathBuf,
     audio: AudioOptionsDto,
     mode: RecordingMode,
+    storage: crate::local::storage::Mode,
 }
 
 static SESSION: Mutex<Option<AgentSession>> = Mutex::new(None);
@@ -354,6 +355,8 @@ struct BridgeRequest {
     storage_mode: Option<crate::local::storage::Mode>,
     token: String,
     cmd: String,
+    #[serde(default, rename = "recordingId")]
+    recording_id: Option<String>,
     #[serde(default)]
     text: Option<String>,
     #[serde(default, rename = "maxSec")]
@@ -687,6 +690,17 @@ async fn dispatch(app: &AppHandle, req: BridgeRequest) -> String {
         _ => {}
     }
     let _guard = COMMAND_LOCK.lock().await;
+    // A delayed MCP request must never stop or annotate a subsequent take.
+    if let Some(id) = &req.recording_id {
+        let matches = match SESSION.lock().as_ref() {
+            Some(s) => &s.recording_id == id,
+            None => req.cmd == "stop" && LAST_RESULT.lock().as_ref()
+                .is_some_and(|r| r["recordingId"].as_str() == Some(id.as_str())),
+        };
+        if !matches {
+            return err_json("stale_session", "录制会话已结束或编号不匹配");
+        }
+    }
     match req.cmd.as_str() {
         "start" => cmd_start(app, req).await,
         "mark" => cmd_mark(req),
@@ -707,6 +721,7 @@ fn cmd_status(app: &AppHandle) -> String {
             "elapsedSec": s.started.elapsed().as_secs(),
             "maxSec": s.max_sec,
             "marks": s.marks.len(),
+            "storageMode": s.storage,
             "audio": s.audio,
             "local": s.mode == RecordingMode::Local,
         })
@@ -880,6 +895,7 @@ async fn cmd_start(app: &AppHandle, req: BridgeRequest) -> String {
         journal_path,
         audio: audio.clone(),
         mode,
+        storage,
     });
     *LAST_RESULT.lock() = None;
     // Fresh session: clear any app-side-stop marker left by a previous one.

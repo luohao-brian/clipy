@@ -487,12 +487,15 @@ export async function processRecording(options: ProcessOptions): Promise<Process
       doc.transcript.noAudio = true;
       doc.transcript.gaps.push("The recording has no audio track, so there is no spoken transcript.");
     } else {
-      if (transcriptionWhere(options.config.transcription)) {
+      const speech = options.config.transcription;
+      const missingKey = (speech.kind === "ark-agent-plan" || speech.kind === "ark-api") && !speech.apiKey;
+      if (transcriptionWhere(speech) && !missingKey) {
         audioSent = true;
         doc.dataBoundary = dataBoundary(options.config, { audioSent, modelCalled: false });
         await writeArec();
       }
       try {
+        if (missingKey) throw new Error("缺少所选方舟语音密钥");
         const result = await options.deps.transcribe(video, options.config.transcription, { signal });
         if (result.engine === "silence") { audioSent = false; silent = true; }
         if (result.words?.length) await writeJson(join(dir, "speech-words.json"), result.words);
@@ -543,6 +546,10 @@ export async function processRecording(options: ProcessOptions): Promise<Process
     const provider: ModelProvider | null = options.config.model ?? null;
     let planner: "rules" | "rules+model" = "rules";
     let modelFallback: string | null = null;
+    if (!provider && segments.length && ["ark-agent-plan", "ark-api"].includes(options.config.transcription.kind)) {
+      modelFallback = "missing_key";
+      warnings.push("未配置所选方舟文本密钥，本次仅按规则选帧。");
+    }
     let planned: LocalMoment[];
     // The planner only calls the model when there is a transcript. Disclose it
     // before the request, so a failure or cancel mid-request still says so.

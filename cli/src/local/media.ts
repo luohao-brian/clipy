@@ -21,7 +21,7 @@ export function runFfmpeg(ffmpeg: string, args: string[], signal?: AbortSignal):
     const input = args.indexOf("-i");
     if (input >= 0) args = [...args.slice(0, input), "-protocol_whitelist", "file,pipe", "-format_whitelist",
       args[input - 3] === "image2" ? "image2" : "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg", ...args.slice(input)];
-    const child = spawn(ffmpeg, args, { env: {}, stdio: ["ignore", "ignore", "pipe"], signal });
+    const child = spawn(ffmpeg, args, { windowsHide: true, env: {}, stdio: ["ignore", "ignore", "pipe"], signal });
     let stderr = "";
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk: string) => {

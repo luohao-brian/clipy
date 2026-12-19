@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { assertLocalPath } from "./local/platform.js";
+import { client, serve } from "./local/mcp.js";
 import { parseArgs } from "node:util";
 import { storageInfo, storageMode } from "./local/storage.js";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -11,6 +13,8 @@ import { readTranscriptFile } from "./local/transcriptFile.js";
 
 const version = "0.24.0-local.6";
 const help = `Clipy Local ${version} · 简体中文 · 方舟 Agent Plan / 方舟 API
+clipy mcp                                         启动本地 stdio MCP 服务
+clipy list | clipy describe <工具名> | clipy call <工具名> [JSON 或 -]
 clipy doctor [--json]                              检查共享配置和本地录制器
 clipy context import <本地视频> [--out 新目录] [--transcript 字幕文件] [--note "3.5:保存失败"]
 clipy context read <目录或 recording.arec>          仅在本机读取
@@ -24,8 +28,9 @@ record、session start、context import 支持 --storage light|full。
 音频、转写和操作信息仅交给所选方舟服务。录屏、截图及 AREC 文件保存在本机。`;
 
 function localFile(input: string, allowed: string[]) {
-  if (!input || /^[a-z][a-z0-9.+-]*:/i.test(input) || input.startsWith("//")) throw new Error("只接受本地文件。");
+  assertLocalPath(input);
   const file = realpathSync(input);
+  assertLocalPath(file);
   if (!statSync(file).isFile() || !allowed.includes(extname(file).toLowerCase())) throw new Error("不支持此本地文件格式。");
   return file;
 }
@@ -49,12 +54,13 @@ async function waitOrStop(sec: number) {
 }
 
 async function main() {
-  process.umask(0o077);
+  if (process.platform !== "win32") process.umask(0o077);
+  if (process.argv.length === 3 && process.argv[2] === "mcp") return serve(version);
   const allowText = restrictNetwork();
   const { values: v, positionals: args } = parseArgs({ allowPositionals: true, strict: true, options: {
     local: { type: "boolean" }, json: { type: "boolean" }, version: { type: "boolean", short: "v" },
     help: { type: "boolean", short: "h" }, out: { type: "string" }, output: { type: "string" }, title: { type: "string" },
-    source: { type: "string" }, window: { type: "string" }, display: { type: "string" },
+    "recording-id": { type: "string" }, source: { type: "string" }, window: { type: "string" }, display: { type: "string" },
     storage: { type: "string" }, for: { type: "string" }, max: { type: "string" }, mic: { type: "boolean" }, "system-audio": { type: "boolean" },
     transcript: { type: "string" }, note: { type: "string", multiple: true },
   } });
@@ -67,12 +73,15 @@ async function main() {
   if (!cmd || v.help || cmd === "help") return console.log(help);
   if (v.source && !["screen","mac-screen"].includes(v.source)) throw new Error("仅允许本机屏幕或窗口。");
   const print = (obj: unknown, plain?: string) => console.log(!v.json && plain ? plain : JSON.stringify(obj, null, v.json ? 0 : 2));
+  if (cmd === "list" && !sub || cmd === "describe" && !arg || cmd === "call" && args.length <= 3)
+    return print(await client(cmd, sub, arg));
   const notes = (v.note ?? []).map(raw => {
     const m = /^(\d+(?:\.\d+)?):\s*(.+)$/.exec(raw);
     if (!m) throw new Error('标记格式示例 --note "3.5:保存失败"');
     return { startMs: Math.round(Number(m[1]) * 1000), text: m[2] };
   });
   if (cmd === "context" && sub === "read" && args.length === 3) {
+    assertLocalPath(arg);
     const p = statSync(arg).isDirectory() ? join(arg, "recording.arec") : arg;
     const path = localFile(p, [".arec"]);
     const content = readFileSync(path, "utf8");
@@ -95,11 +104,11 @@ async function main() {
     const file = localFile(arg, [".mp4", ".m4v", ".mov", ".mkv", ".avi", ".webm", ".ts", ".mpg", ".mpeg"]);
     const transcript = v.transcript ? await readTranscriptFile(localFile(v.transcript, [".vtt",".srt",".json"])) : null;
     const cfg = config();
-    if (!cfg.model?.apiKey || !ffmpeg || !existsSync(helper)) throw new Error("缺少方舟配置或解码工具，请运行 clipy doctor。");
-    if (!transcript && (!("apiKey" in cfg.transcription) || !cfg.transcription.apiKey)) throw new Error("缺少所选语音服务密钥。");
+    if (!ffmpeg || !existsSync(helper)) throw new Error("缺少解码或转写工具，请运行 clipy doctor。");
+    if (!cfg.model?.apiKey) cfg.model = null;
     allowText(cfg);
     const out = v.out ?? v.output;
-    if (out && (/^[a-z][a-z0-9.+-]*:/i.test(out) || out.startsWith("//"))) throw new Error("只允许本机输出路径。");
+    if (out) assertLocalPath(out);
     const dir = out ? resolve(out) : join(recordings, "import-" + new Date().toISOString().replaceAll(":", "-"));
     if (!out) await mkdir(recordings, { recursive: true, mode: 0o700 });
     await mkdir(dir, { mode: 0o700 }); // Never merge with, overwrite or delete an existing take.
@@ -124,7 +133,12 @@ async function main() {
   if (status.edition !== "local" || status.signedIn !== false || status.localTakes !== true)
     throw new Error("录制器不是已验证的本地版本。");
   if (cmd === "sources") return print(await listSources(info));
-  if (mark) return print(await bridgeRequest(info, "mark", { text: sub }));
+  const recordingId = v["recording-id"];
+  const activeId = (status.agentSession as { recordingId?: string } | null)?.recordingId;
+  if (recordingId && recordingId !== activeId && !(sub === "stop" && !activeId))
+    throw new Error("录制编号与当前会话不匹配。");
+  if (mark) return print(await bridgeRequest(info, "mark", { text: sub, recordingId }));
+  let startedId: unknown;
   if (start) {
     if (!v.window && !v.display) throw new Error("请先用 clipy sources 确认要录制的窗口或屏幕。");
     const target = await resolveCaptureSource(info, { window: v.window, display: v.display });
@@ -136,16 +150,17 @@ async function main() {
       local: true, maxSec: Math.min(1800, sec + (once ? 10 : 0)), title: v.title,
       source: target.source, notes, audio: { includeMic: !!v.mic, includeSystemAudio: !!v["system-audio"] },
     });
+    startedId = result.recordingId;
     const echo = result.audio as { includeMic?: boolean; includeSystemAudio?: boolean } | undefined;
     if (result.storageMode !== mode || result.local !== true || (v.window && result.windowCapture !== "window") ||
         echo?.includeMic !== !!v.mic || echo?.includeSystemAudio !== !!v["system-audio"]) {
-      await bridgeRequest(info, "abort");
+      await bridgeRequest(info, "abort", { recordingId: startedId });
       throw new Error("本地保存、窗口范围或音频选项不符，已中止。");
     }
     if (!once) return print(result);
     await waitOrStop(sec);
   }
-  const result = await bridgeRequest(info, once ? "stop" : sub);
+  const result = await bridgeRequest(info, once ? "stop" : sub, { recordingId: startedId ?? recordingId });
   if (result.status === "failed" || result.storageWarning) process.exitCode = 1;
   print({ ...result, arec: result.arecPath });
 }

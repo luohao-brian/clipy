@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { lstat, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { homedir } from "node:os";
+import { appData } from "./platform.js";
 import type { ArecFrame } from "./arec.js";
 import { runFfmpeg } from "./media.js";
 
@@ -9,7 +9,7 @@ export type StorageMode = "light" | "full";
 
 // Same preference and fail-safe as the desktop, including offline imports.
 export function storageMode(): StorageMode {
-  const path = join(homedir(), "Library/Application Support/online.clipy.local/recording-storage.json");
+  const path = join(appData, "recording-storage.json");
   try {
     if (!lstatSync(path, { throwIfNoEntry: false })) return "light";
     return JSON.parse(readFileSync(path, "utf8")) === "light" ? "light" : "full";
