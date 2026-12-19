@@ -1,4 +1,4 @@
-//! Local recording processor. On macOS, mixed audio streams to the selected Ark
+//! Local recording processor. Mixed audio streams to the selected Ark
 //! provider during capture. Only text and structured events go to the planner.
 //! Frame extraction reads the local video. Each recipient is recorded first.
 mod edition;
@@ -20,8 +20,6 @@ mod media;
 /// official app reads them too, for "Your own key" transcription (`own_key`).
 pub mod settings;
 /// Transcription with a provider and the user's own key.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-#[cfg_attr(target_os = "windows", allow(dead_code))]
 mod own_key;
 mod click_frames;
 pub mod storage;
@@ -133,8 +131,7 @@ impl std::fmt::Display for SelectionUnavailable {
 }
 
 impl std::error::Error for SelectionUnavailable {}
-/// Windows and Linux transcribe the sealed recording's audio in memory, so no
-/// chunk files are ever written.
+/// The Windows and Linux mixers stream samples in memory without chunk files.
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 const AUDIO_RECLAIMED: &str = "captured audio is in recording.mp4; no intermediate transcription audio remains in this recording folder";
 /// A no-speech gap transcribed by an earlier build claims the chunks are still
@@ -442,9 +439,7 @@ fn native_windows(input: Value) -> Result<Value> {
 
 /// The Linux side of `apple.m`, as `native_windows` is for Windows: the same
 /// op vocabulary on FFmpeg, the scheduler and the freedesktop Trash.
-/// `transcribe` is not an op here either; `process` transcribes the sealed
-/// recording with a downloaded model or the user's own key
-/// (`edition::transcribe`).
+/// The shared Ark processor handles speech while the capture pump runs.
 #[cfg(target_os = "linux")]
 fn native_linux(input: Value) -> Result<Value> {
     let text = |key: &str| input[key].as_str().unwrap_or_default().to_string();
@@ -917,7 +912,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, dir: PathBuf, new_take: bool, stora
     if new_take {
         crate::transcription_dictionary::begin_take(&dir);
     }
-    let (feed, input) = if cfg!(target_os = "macos") && new_take {
+    let (feed, input) = if new_take {
         let (tx, rx) = ark_live::channel();
         (Some(tx), Some(rx))
     } else {
@@ -1326,9 +1321,7 @@ fn narration_moments(notes: &[NarrationNote], planned: &[Moment], duration_ms: u
 
 /// Records where a take's audio is going with the user's own key, before it
 /// is sent, and updates the AREC already on disk: the local edition's
-/// disclosure record. (Clipy Local on Windows records it in
-/// `edition::transcribe`.)
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+/// disclosure record.
 fn record_own_key_recipient(
     dir: &Path,
     recipient: &clipy_local_edition::disclosure::Recipient,
@@ -1381,14 +1374,9 @@ fn process<R: Runtime>(
             tracing::info!(duration_ms, "filled a take's movie duration from its metadata");
         }
     }
-    #[cfg(target_os = "macos")]
-    {
-        // Keep the sealed recording on failure. Never start another recognizer.
-        own_key::transcribe(app, dir, cancel, &video, &mut transcript, &transcript_path,
-            &provider, live, handle)?;
-    }
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    local_edition_transcribe(app, dir, cancel, handle, &video, &mut transcript, &transcript_path)?;
+    // Every desktop uses the provider pinned at start, including file retries.
+    own_key::transcribe(app, dir, cancel, &video, &mut transcript, &transcript_path,
+        &provider, live, handle)?;
     // Cleanup, then the dictionary's spelling pass, before the status leaves
     // "transcribing" (a talk take pastes the words as soon as it does). Agent
     // narration is never rewritten: on a retry the reloaded transcript
@@ -2181,24 +2169,6 @@ fn transcribe_from_file<R: Runtime>(
         }
     }
     Ok(())
-}
-
-/// Local edition seam: transcription on Windows and Linux without Clipy (a
-/// downloaded on-device model or the user's own provider key). Same inputs
-/// and contract as `transcribe_through_clipy`: wait for `metadata.json`, fill
-/// `transcript` (segments, gaps, `through_ms`) and write it to
-/// `transcript_path`.
-#[cfg(any(target_os = "windows", target_os = "linux"))]
-fn local_edition_transcribe<R: Runtime>(
-    app: &AppHandle<R>,
-    dir: &Path,
-    cancel: &AtomicBool,
-    handle: &tauri::async_runtime::RuntimeHandle,
-    video: &Path,
-    transcript: &mut Transcript,
-    transcript_path: &Path,
-) -> Result<()> {
-    edition::transcribe(app, dir, cancel, handle, video, transcript, transcript_path)
 }
 
 fn overview_moments(duration: u64) -> Vec<Moment> {

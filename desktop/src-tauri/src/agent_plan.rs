@@ -240,20 +240,54 @@ pub fn settings<R: Runtime>(app: &AppHandle<R>) -> StoredSettings {
         })
 }
 
-fn credential(slot: Slot) -> Option<String> {
-    let (service, account, env) = slot.identity();
+#[cfg(target_os = "windows")]
+fn dpapi(service: &str, save: bool) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut powershell = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default());
+    powershell.push(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let mut cmd = Command::new(powershell);
+    let action = if save {
+        r#"$b=[Text.Encoding]::UTF8.GetBytes([Console]::In.ReadToEnd());
+        [IO.File]::WriteAllBytes($p,[Security.Cryptography.ProtectedData]::Protect($b,$null,'CurrentUser'))"#
+    } else {
+        r#"$b=[IO.File]::ReadAllBytes($p);
+        [Console]::Write([Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect($b,$null,'CurrentUser')))"#
+    };
+    cmd.creation_flags(0x08000000).args(["-NoProfile", "-NonInteractive", "-Command",
+        &format!(r#"$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security;
+        $p=Join-Path $env:APPDATA 'online.clipy.local\{service}.dpapi'; {action}"#)]);
+    cmd
+}
+
+fn stored_key(slot: Slot) -> Option<String> {
+    let (service, account, _) = slot.identity();
     #[cfg(target_os = "macos")]
-    if let Ok(out) = Command::new("/usr/bin/security")
-        .args(["find-generic-password", "-a", account, "-s", service, "-w"])
-        .output()
-    {
-        if out.status.success() {
-            let key = String::from_utf8(out.stdout).ok()?.trim().to_owned();
-            if !key.is_empty() {
-                return Some(key);
-            }
+    let out = Command::new("/usr/bin/security")
+        .args(["find-generic-password", "-a", account, "-s", service, "-w"]).output();
+    #[cfg(target_os = "linux")]
+    let out = Command::new("/usr/bin/secret-tool")
+        .args(["lookup", "service", service, "account", account]).output();
+    #[cfg(target_os = "windows")]
+    let out = {
+        let _ = account;
+        let file = PathBuf::from(std::env::var_os("APPDATA")?).join("online.clipy.local")
+            .join(format!("{service}.dpapi"));
+        if !file.is_file() {
+            return None;
         }
+        dpapi(service, false).output()
+    };
+    let out = out.ok()?;
+    if !out.status.success() { return None; }
+    let key = String::from_utf8(out.stdout).ok()?.trim().to_owned();
+    (!key.is_empty()).then_some(key)
+}
+
+fn credential(slot: Slot) -> Option<String> {
+    if let Some(key) = stored_key(slot) {
+        return Some(key);
     }
+    let env = slot.identity().2;
     std::env::var(env)
         .ok()
         .map(|s| s.trim().to_owned())
@@ -386,7 +420,7 @@ pub async fn reveal_agent_plan_key(
         .map_err(|_| "无法验证身份".to_owned())?;
     }
     #[cfg(not(target_os = "macos"))]
-    Err("此平台不支持查看已保存的密钥".into())
+    { let _ = slot; Err("此平台不支持查看已保存的密钥".into()) }
 }
 
 fn validate_key(key: &str) -> Result<(), String> {
@@ -403,20 +437,28 @@ fn validate_key(key: &str) -> Result<(), String> {
 fn put_key(slot: Slot, key: &str) -> Result<(), String> {
     let (service, account, _) = slot.identity();
     // Use stdin, never a command-line argument, a history file or a log.
-    let failure = || "无法保存到 macOS 钥匙串".to_string();
-    let mut proc = Command::new("/usr/bin/security")
-        .arg("-i")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| failure())?;
-    writeln!(
-        proc.stdin.take().ok_or_else(failure)?,
-        "add-generic-password -U -s {service} -a {account} -w \"{key}\""
-    )
-    .map_err(|_| failure())?;
-    if !proc.wait().map_err(|_| failure())?.success() || credential(slot).as_deref() != Some(key) {
+    #[cfg(target_os = "macos")]
+    let (mut command, input) = {
+        let mut command = Command::new("/usr/bin/security");
+        command.arg("-i");
+        (command, format!("add-generic-password -U -s {service} -a {account} -w \"{key}\"\n"))
+    };
+    #[cfg(target_os = "linux")]
+    let (mut command, input) = {
+        let mut command = Command::new("/usr/bin/secret-tool");
+        command.args(["store", "--label=Clipy Local", "service", service, "account", account]);
+        (command, key.to_owned())
+    };
+    #[cfg(target_os = "windows")]
+    let (mut command, input) = {
+        let _ = account;
+        (dpapi(service, true), key.to_owned())
+    };
+    let failure = || "无法保存到系统凭据存储，请检查当前用户的密钥服务".to_string();
+    let mut proc = command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null())
+        .spawn().map_err(|_| failure())?;
+    proc.stdin.take().ok_or_else(failure)?.write_all(input.as_bytes()).map_err(|_| failure())?;
+    if !proc.wait().map_err(|_| failure())?.success() || stored_key(slot).as_deref() != Some(key) {
         return Err(failure());
     }
     Ok(())

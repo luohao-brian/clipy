@@ -1129,7 +1129,6 @@ impl RecordingController {
             capture_source.map(CaptureSourceMetadataDto::normalized),
             &self.state,
             mode,
-            #[cfg(target_os = "macos")]
             ark_feed,
         )
         .await;
@@ -7166,6 +7165,7 @@ async fn start_capture<R: Runtime>(
     capture_source: Option<CaptureSourceMetadataDto>,
     state: &Arc<Mutex<RecordingStateDto>>,
     mode: crate::types::RecordingMode,
+    ark_feed: Option<clipy_local_stt::providers::agent_plan::live::Feed>,
 ) -> Result<()> {
     const FPS: u32 = 30;
 
@@ -7382,6 +7382,7 @@ async fn start_capture<R: Runtime>(
 
     let pump_task: JoinHandle<Result<u64>> = tokio::spawn(async move {
         let mut audio_mixer = WinLiveAudioMixer::new();
+        audio_mixer.ark_feed = ark_feed;
         audio_mixer.meeting_tracks = pump_meeting_tracks;
         // Sized from the encoder config, NOT from whatever WGC happens to
         // deliver — WGC always delivers the monitor's native resolution.
@@ -7740,6 +7741,7 @@ async fn start_capture<R: Runtime>(
             let _ = dump.flush();
         }
         mixed_audio_frames += audio_mixer.flush(&mut encoder)?;
+        drop(audio_mixer.ark_feed.take());
         tracing::info!(
             mic_makeup_gain_db = 20.0 * mic_agc.peak_gain.log10(),
             video_frames,
@@ -9267,6 +9269,7 @@ fn queue_win_audio(
 /// silence; gaps stay as silence.
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 struct WinLiveAudioMixer {
+    ark_feed: Option<clipy_local_stt::providers::agent_plan::live::Feed>,
     /// Buffer of summed samples, planar by channel.
     channels: [std::collections::VecDeque<f32>; 2],
     /// Peak-limiter gain, <= 1.0. See `limit_block`.
@@ -9299,6 +9302,7 @@ impl WinLiveAudioMixer {
             ],
             buffer_start_pts: None,
             earliest_seen_pts: None,
+            ark_feed: None,
             limiter_gain: 1.0,
             frontiers: [None, None],
             meeting_tracks: None,
@@ -9435,6 +9439,14 @@ impl WinLiveAudioMixer {
         Ok(())
     }
 
+    // Use the same mixed, muted and peak-limited samples that enter the MP4.
+    fn feed_speech(&mut self, block: &[[f32; 2]], pts: i64) {
+        if let Some(feed) = &mut self.ark_feed {
+            let mono: Vec<_> = block.iter().map(|[l, r]| (l + r) * 0.5).collect();
+            feed.push(&mono, pts.max(0) as u64);
+        }
+    }
+
     /// Pop AAC-sized frames off the front of the buffer and feed them
     /// to the encoder. Returns the number of encoder frames emitted.
     fn drain_to_encoder(&mut self, encoder: &mut Mp4Encoder) -> Result<u64> {
@@ -9463,6 +9475,7 @@ impl WinLiveAudioMixer {
                 }
             }
             self.limit_block(&mut block, peak);
+            self.feed_speech(&block, pts);
             for ch in 0..(AUDIO_CHANNELS as usize) {
                 let dst = frame.plane_mut::<f32>(ch);
                 for (sample, slot) in dst.iter_mut().zip(block.iter()) {
@@ -9512,6 +9525,7 @@ impl WinLiveAudioMixer {
                 }
             }
             self.limit_block(&mut block, peak);
+            self.feed_speech(&block, pts);
             for ch in 0..(AUDIO_CHANNELS as usize) {
                 let dst = frame.plane_mut::<f32>(ch);
                 for (sample, slot) in dst.iter_mut().zip(block.iter()) {
