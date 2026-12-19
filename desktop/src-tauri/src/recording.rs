@@ -8523,16 +8523,18 @@ mod pause_window_tests {
     #[test]
     fn an_open_pause_drops_everything_after_its_start() {
         let pause = PauseState::new();
-        let before = Instant::now();
         pause.begin_pause();
-        let during = Instant::now();
-        assert!(!pause.captured_while_paused(before));
-        assert!(pause.captured_while_paused(during));
+        // Consecutive clock reads can return the same instant.
+        let start = pause.windows.lock()[0].0;
+        assert!(!pause.captured_while_paused(start - ms(1)));
+        assert!(pause.captured_while_paused(start));
+        assert!(pause.captured_while_paused(start + ms(1)));
         pause.end_pause();
+        let end = pause.windows.lock()[0].1.unwrap();
         // Ending again (stop after resume) must not reopen or move the window.
         pause.end_pause();
-        assert!(!pause.captured_while_paused(Instant::now() + ms(1)));
-        assert_eq!(pause.windows.lock().len(), 1);
+        assert!(!pause.captured_while_paused(end));
+        assert_eq!(pause.windows.lock().as_slice(), &[(start, Some(end))]);
     }
 
     #[test]
