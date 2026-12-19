@@ -635,7 +635,7 @@ struct ActiveRecording {
     cursor_tracker: Option<crate::cursor_track::CursorTracker>,
     cursor_capture: Option<crate::cursor_track::CaptureViewport>,
     capture_source: Option<CaptureSourceMetadataDto>,
-    /// The take records one window's own pixels (macOS window-only mode).
+    /// The take records one window's own pixels.
     /// The camera bubble and Flare are separate windows and cannot be in it.
     window_only: bool,
 
@@ -808,10 +808,8 @@ impl RecordingController {
         }
     }
 
-    /// True while the live recording captures a window by itself. The
-    /// camera bubble and Flare are their own windows, so ScreenCaptureKit
-    /// never puts them in those pixels; the HUD hides or disables both
-    /// rather than offer controls that cannot change the video.
+    /// The HUD disables the camera bubble and Flare when the capture
+    /// excludes other windows.
     pub fn active_capture_is_window_only(&self) -> bool {
         self.active.lock().as_ref().is_some_and(|a| a.window_only)
     }
@@ -7171,6 +7169,7 @@ async fn start_capture<R: Runtime>(
 ) -> Result<()> {
     const FPS: u32 = 30;
 
+    let window_only = crate::types::is_window_only_capture(source, video);
     // Camera-only records the camera itself, not the screen.
     let (screen, handles) = match source {
         #[cfg(target_os = "windows")]
@@ -7205,7 +7204,7 @@ async fn start_capture<R: Runtime>(
             // the share dialog is skipped, and keep the new one it hands out.
             #[cfg(target_os = "linux")]
             crate::capture::linux::load_wayland_restore_tokens(app);
-            let started = WinScreenCapturer::start(FPS, source, video.max_height)
+            let started = WinScreenCapturer::start(FPS, source, video.max_height, window_only)
                 .await
                 .map_err(|e| {
                     CaptureFailure::tag(
@@ -7977,7 +7976,9 @@ async fn start_capture<R: Runtime>(
             Some(upload.health.clone()),
         );
     }
-    if crate::capture_visibility::records(crate::capture_visibility::Surface::DebugOverlay) {
+    if !window_only
+        && crate::capture_visibility::records(crate::capture_visibility::Surface::DebugOverlay)
+    {
         let counters = Arc::clone(&overlay_counters);
         crate::debug_overlay::spawn(
             app.clone(),
@@ -8003,8 +8004,7 @@ async fn start_capture<R: Runtime>(
         cursor_tracker,
         cursor_capture,
         capture_source,
-        // The Windows app records every window as a fixed area.
-        window_only: false,
+        window_only,
         mode,
         webcam,
         audio: audio.clone(),
@@ -12688,7 +12688,7 @@ mod linux_live_recording_tests {
         const FPS: u32 = 30;
 
         crate::capture::platform::check_source_available(source.as_ref()).expect("source");
-        let (screen, handles) = WinScreenCapturer::start(FPS, source.as_ref(), None)
+        let (screen, handles) = WinScreenCapturer::start(FPS, source.as_ref(), None, false)
             .await
             .expect("start screen capture");
         let WinScreenCaptureHandles {

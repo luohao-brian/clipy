@@ -336,24 +336,21 @@ export function SettingsSheet(p: SettingsSheetProps) {
                 />
               }
             />
-            {/* The Windows app always records a window as a fixed area. */}
-            {!isWindows && (
-              <SettingRow
-                title={t("windowRecording.title")}
-                subtitle={p.videoOptions.windowCapture === "area" ? windowLabel("area.body") : undefined}
-                trailing={
-                  <InlineSelect<WindowCaptureModeDto>
-                    ariaLabel={windowLabel("label")}
-                    value={p.videoOptions.windowCapture}
-                    onChange={p.onWindowCapture}
-                    items={[
-                      { value: "window", label: windowLabel("window.title") },
-                      { value: "area", label: windowLabel("area.title") },
-                    ]}
-                  />
-                }
-              />
-            )}
+            <SettingRow
+              title={t("windowRecording.title")}
+              subtitle={p.videoOptions.windowCapture === "area" ? windowLabel("area.body") : undefined}
+              trailing={
+                <InlineSelect<WindowCaptureModeDto>
+                  ariaLabel={windowLabel("label")}
+                  value={p.videoOptions.windowCapture}
+                  onChange={p.onWindowCapture}
+                  items={[
+                    { value: "window", label: windowLabel("window.title") },
+                    { value: "area", label: windowLabel("area.title") },
+                  ]}
+                />
+              }
+            />
             <SettingRow
               title={t("countdown.title")}
               trailing={

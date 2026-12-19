@@ -82,7 +82,7 @@ use crate::types::{AudioOptionsDto, CaptureSourceDto, RecordingMode, RecordingPh
 /// must not fail open on. Gate the flag's guarantee on `protocolVersion >= 2`.
 ///
 /// 3 (was 2): a `start` for a window echoes `windowCapture` (`window` or
-/// `area`). Agent starts record a window by itself on macOS, but an older app
+/// `area`). Agent starts record a window by itself, but an older app
 /// records the window's fixed screen area, covering windows included, so the
 /// CLI must not tell an agent the window is isolated unless the app says so.
 ///
@@ -1328,11 +1328,7 @@ mod tests {
     #[test]
     fn a_window_start_says_how_the_window_is_recorded() {
         let window = CaptureSourceDto::Window { id: 7 };
-        let expected = if cfg!(target_os = "macos") {
-            "window"
-        } else {
-            "area"
-        };
+        let expected = "window";
         assert_eq!(agent_window_capture(Some(&window)), Some(expected));
         assert_eq!(
             agent_window_capture(Some(&CaptureSourceDto::Display { id: 1 })),

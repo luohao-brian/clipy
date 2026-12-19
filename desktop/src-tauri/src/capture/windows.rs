@@ -17,10 +17,8 @@
 //! `start_mach` anchor. Recording.rs subtracts that anchor to compute
 //! encoder PTS in the encoder's native timebase.
 //!
-//! Phase B status: video + mic + loopback are wired up; window-source
-//! recording (HWND picker) is deliberately out of scope for the first
-//! Windows release — only display capture is supported. The UI source
-//! picker shows displays + an empty windows list on Windows.
+//! An HWND capture uses WGC's isolated window item. A user-selected area
+//! uses a crop from the requested display.
 
 #![cfg(target_os = "windows")]
 #![allow(dead_code)]
@@ -62,12 +60,14 @@ use crate::types::{CaptureSourceDto, CaptureSourcesDto, DisplayInfoDto, WindowIn
 /// listing and Start, so an index can silently resolve to a DIFFERENT window
 /// than the user picked, which is a privacy failure, not a glitch.
 ///
-/// Ids are therefore allocated once per enumeration and the handle stored
-/// here; `start` looks the handle up and re-validates it before capturing.
-static WINDOW_REGISTRY: std::sync::OnceLock<StdMutex<std::collections::HashMap<u32, isize>>> =
+/// Preserve each live (HWND, PID) binding across enumerations. Numeric
+/// ids must remain stable across list_sources and the CLI's start preflight.
+type WindowMap = std::collections::HashMap<u32, (isize, u32)>;
+static NEXT_WINDOW_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+static WINDOW_REGISTRY: std::sync::OnceLock<StdMutex<WindowMap>> =
     std::sync::OnceLock::new();
 
-fn window_registry() -> &'static StdMutex<std::collections::HashMap<u32, isize>> {
+fn window_registry() -> &'static StdMutex<WindowMap> {
     WINDOW_REGISTRY.get_or_init(|| StdMutex::new(std::collections::HashMap::new()))
 }
 
@@ -75,11 +75,9 @@ fn window_registry() -> &'static StdMutex<std::collections::HashMap<u32, isize>>
 /// (the thumbnail path). Returns `None` once the id is stale, so a caller can
 /// never accidentally act on a different window than the user chose.
 pub fn hwnd_for_source_id(id: u32) -> Option<isize> {
-    window_registry()
-        .lock()
-        .expect("window registry poisoned")
-        .get(&id)
-        .copied()
+    let (hwnd, pid) = window_registry().lock().expect("window registry poisoned").get(&id).copied()?;
+    let window = Window::from_raw_hwnd(hwnd as *mut std::ffi::c_void);
+    (window.process_id().ok()? == pid).then_some(hwnd)
 }
 
 /// Resolve a picker id to a window that still exists and is not hidden.
@@ -819,8 +817,7 @@ fn crop_within_display(
 }
 
 impl ScreenCapturer {
-    /// Enumerate displays so the UI picker has options. Windows source
-    /// (HWND) capture is deferred — returns an empty `windows` list.
+    /// Enumerate displays and visible windows for the UI and agent bridge.
     pub async fn list_sources() -> Result<CaptureSourcesDto> {
         let displays = match Monitor::enumerate() {
             Ok(monitors) => {
@@ -867,10 +864,13 @@ impl ScreenCapturer {
         // what removes the invisible host/shell windows that would otherwise
         // show up as blank rows in the picker, and skip cloaked windows.
         let mut windows = Vec::new();
-        let mut registry = std::collections::HashMap::new();
+        let mut previous = window_registry().lock().expect("window registry poisoned");
+        let old_ids: std::collections::HashMap<_, _> =
+            previous.iter().map(|(&id, &key)| (key, id)).collect();
+        let mut registry = WindowMap::new();
         match Window::enumerate() {
             Ok(found) => {
-                for (idx, window) in found.into_iter().enumerate() {
+                for window in found {
                     if is_cloaked(window.as_raw_hwnd()) {
                         continue;
                     }
@@ -888,8 +888,12 @@ impl ScreenCapturer {
                     if width < 2 || height < 2 {
                         continue;
                     }
-                    let id = idx as u32;
-                    registry.insert(id, window.as_raw_hwnd() as isize);
+                    let Ok(pid) = window.process_id() else { continue };
+                    let key = (window.as_raw_hwnd() as isize, pid);
+                    let id = old_ids.get(&key).copied().unwrap_or_else(|| {
+                        NEXT_WINDOW_ID.fetch_add(1, Ordering::Relaxed)
+                    });
+                    registry.insert(id, key);
                     windows.push(WindowInfoDto {
                         id,
                         app_name: window.process_name().unwrap_or_else(|_| "Unknown".into()),
@@ -903,7 +907,7 @@ impl ScreenCapturer {
             }
             Err(err) => tracing::warn!("WGC Window::enumerate failed: {err:?}"),
         }
-        *window_registry().lock().expect("window registry poisoned") = registry;
+        *previous = registry;
 
         Ok(CaptureSourcesDto { displays, windows })
     }
@@ -916,6 +920,7 @@ impl ScreenCapturer {
         fps: u32,
         source: Option<&CaptureSourceDto>,
         max_height: Option<u32>,
+        window_only: bool,
     ) -> Result<(Self, ScreenCaptureHandles)> {
         ensure_wgc_supported()?;
 
@@ -926,64 +931,40 @@ impl ScreenCapturer {
         let (video_tx, video_rx) = mpsc::channel::<VideoFrame>(6);
         let started_at_shared: Arc<StdMutex<Option<Instant>>> = Arc::new(StdMutex::new(None));
 
-        // Window capture is a FIXED DISPLAY CROP taken from the selected
-        // window's starting bounds, not a WGC window-capture item.
-        //
-        // This matches macOS, and it is the documented product decision
-        // ("Flare and Camera are available on window captures").
-        // The reason is architectural, not stylistic: a WGC window item
-        // contains only that window's own pixels, so the camera bubble and the
-        // cursor-trail overlay — which are separate top-level windows — can
-        // never appear in it. Window recordings came out with no camera at all,
-        // however the bubble was configured.
-        //
-        // The trade-off is the one macOS already makes and documents: the crop
-        // does not follow the window. If it is moved, resized or closed, the
-        // rectangle stays put and can capture whatever moves into it. The frame
-        // handed to the encoder is only ever the crop — full-display pixels are
-        // discarded in the pump and never reach the file.
+        // An isolated window uses a WGC window item. Never fall back to the
+        // underlying monitor if it is unavailable. Area mode keeps overlays.
         if let Some(CaptureSourceDto::Window { id }) = source {
             let (hwnd, window) = live_window_for_source_id(*id)?;
             let rect = window
                 .rect()
                 .map_err(|e| anyhow!("could not read window bounds: {e:?}"))?;
 
-            // Resolve the display the window sits on, and turn its bounds into
-            // a crop expressed in that display's own pixel space. `rect` is in
-            // virtual-desktop coordinates, which are only the same thing on a
-            // single-monitor setup with the display at the origin.
-            let (monitor, monitor_origin) = monitor_for_window(hwnd)?;
-            let crop = crop_for_window_on_monitor(
-                visible_window_rect(
-                    hwnd as *mut std::ffi::c_void,
-                    (rect.left, rect.top, rect.right, rect.bottom),
-                ),
-                monitor_origin,
-                &monitor,
-            )?;
-            let src_w = crop.width;
-            let src_h = crop.height;
-            let (width, height) = capture_dimensions(src_w, src_h, max_height);
-
-            let settings = Settings::new(
-                monitor,
-                cursor_setting(),
-                // The system capture indicator outlines the CAPTURED ITEM, which
-                // is now the whole display. Leaving it on would ring the entire
-                // screen while only the window's rectangle is being recorded —
-                // the same mismatch the region path suppresses it for. Windows
-                // 10 cannot hide it; see `border_setting`.
-                border_setting(true),
-                SecondaryWindowSettings::Default,
-                update_interval_setting(fps),
-                DirtyRegionSettings::Default,
-                ColorFormat::Bgra8,
-                WgcFlags {
-                    video_tx,
-                    started_at: Arc::clone(&started_at_shared),
-                },
+            let bounds = visible_window_rect(
+                hwnd as *mut std::ffi::c_void,
+                (rect.left, rect.top, rect.right, rect.bottom),
             );
-            let control = WgcHandler::start_free_threaded(settings).map_err(|e| {
+            let flags = WgcFlags { video_tx, started_at: Arc::clone(&started_at_shared) };
+            let (crop, origin, src_w, src_h, control) = if window_only {
+                let control = WgcHandler::start_free_threaded(Settings::new(
+                    window, cursor_setting(), border_setting(false),
+                    SecondaryWindowSettings::Default, update_interval_setting(fps),
+                    DirtyRegionSettings::Default, ColorFormat::Bgra8, flags,
+                ));
+                (None, (bounds.0, bounds.1), (bounds.2 - bounds.0).max(2) as u32,
+                    (bounds.3 - bounds.1).max(2) as u32, control)
+            } else {
+                let (monitor, origin) = monitor_for_window(hwnd)?;
+                let crop = crop_for_window_on_monitor(bounds, origin, &monitor)?;
+                let control = WgcHandler::start_free_threaded(Settings::new(
+                    monitor, cursor_setting(), border_setting(true),
+                    SecondaryWindowSettings::Default, update_interval_setting(fps),
+                    DirtyRegionSettings::Default, ColorFormat::Bgra8, flags,
+                ));
+                (Some(crop), (origin.0 + crop.x as i32, origin.1 + crop.y as i32),
+                    crop.width, crop.height, control)
+            };
+            let (width, height) = capture_dimensions(src_w, src_h, max_height);
+            let control = control.map_err(|e| {
                 tracing::warn!("WGC start_free_threaded (window): {e:?}");
                 anyhow::Error::new(wgc_start_failure(&format!("{e:?}")))
             })?;
@@ -1000,7 +981,7 @@ impl ScreenCapturer {
                     video_rx,
                     width,
                     height,
-                    crop: Some(crop),
+                    crop,
                     capture: Some(CaptureViewport {
                         x: 0.0,
                         y: 0.0,
@@ -1008,13 +989,8 @@ impl ScreenCapturer {
                         height: src_h as f64,
                         output_width: width,
                         output_height: height,
-                        // Screen-space origin, so cursor positions map into the
-                        // captured frame rather than the whole desktop. This is
-                        // the CROP's origin on the virtual desktop, which equals
-                        // the window's own origin except where the window hangs
-                        // off the edge of its display and the crop was clamped.
-                        screen_x: Some(monitor_origin.0 as f64 + crop.x as f64),
-                        screen_y: Some(monitor_origin.1 as f64 + crop.y as f64),
+                        screen_x: Some(origin.0 as f64),
+                        screen_y: Some(origin.1 as f64),
                         screen_width: Some(src_w as f64),
                         screen_height: Some(src_h as f64),
                     }),

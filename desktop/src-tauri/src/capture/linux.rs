@@ -3,25 +3,10 @@
 //! Same public surface as `capture::windows`, so `recording.rs` drives both
 //! with one pump (`crate::capture::platform` names whichever is built):
 //!
-//!   * Video — X11. Each frame is read from the root window with MIT-SHM
-//!     `ShmGetImage` (plain `GetImage` when shared memory is not available,
-//!     e.g. a remote X server), cropped to the chosen display, region or
-//!     window, with the pointer drawn in from XFixes, as WGC and
-//!     ScreenCaptureKit include it. Frames go out as BGRA `VideoFrame`s at
-//!     the requested rate, paced by a sleeping thread.
-//!
-//!     Why XShm and not FFmpeg's `x11grab`: a window take must follow the
-//!     window as it moves (#596), so the rectangle changes from frame to
-//!     frame. `x11grab` fixes its rectangle when it opens (it can only follow
-//!     the mouse), while `ShmGetImage` takes a rectangle per request. It is
-//!     the same request `x11grab` makes, so the cost is the same: one copy
-//!     of the captured pixels out of shared memory.
-//!
-//!     Reading the root window (not the window itself) is deliberate and
-//!     matches Windows and macOS: what is recorded is what is on screen in
-//!     that rectangle, so the camera bubble and other overlays the user sees
-//!     are in the take, and an obscured part of the window is never read
-//!     from undefined contents.
+//!   * Video — X11. Isolated windows read the XComposite backing pixmap.
+//!     Displays and areas read the root window with MIT-SHM or GetImage.
+//!     Both draw the pointer with XFixes and send BGRA frames at the
+//!     requested rate. Resizing a window keeps the encoded video size.
 //!   * Mic — cpal's ALSA host. PipeWire and PulseAudio both serve ALSA's
 //!     `default` device, which follows the desktop's chosen input. Supervised
 //!     and reopened the same way as on Windows (`capture::mic_reopen`).
@@ -54,6 +39,7 @@ use cpal::{
 };
 use tokio::sync::mpsc;
 use x11rb::connection::Connection;
+use x11rb::protocol::composite::{ConnectionExt as _, Redirect};
 use x11rb::protocol::shm::ConnectionExt as _;
 use x11rb::protocol::xfixes::ConnectionExt as _;
 use x11rb::protocol::xproto::{
@@ -574,6 +560,7 @@ impl ScreenCapturer {
         fps: u32,
         source: Option<&CaptureSourceDto>,
         max_height: Option<u32>,
+        window_only: bool,
     ) -> Result<(Self, ScreenCaptureHandles)> {
         let source = source.cloned();
         tokio::task::spawn_blocking(move || {
@@ -583,7 +570,7 @@ impl ScreenCapturer {
             let started = if backend() == Backend::Wayland {
                 start_wayland(fps, source.as_ref(), max_height)
             } else {
-                start_x11(fps, source.as_ref(), max_height)
+                start_x11(fps, source.as_ref(), max_height, window_only)
             };
             if let Err(err) = &started {
                 if matches!(
@@ -1021,6 +1008,50 @@ impl X11Grabber {
         Ok(changed)
     }
 
+    fn draw_cursor(&self, out: &mut [u8], rect: Rect) {
+        let (w, h) = (rect.width, rect.height);
+        if self.cursor {
+            if let Some(c) = self
+                .conn
+                .xfixes_get_cursor_image()
+                .ok()
+                .and_then(|c| c.reply().ok())
+            {
+                composite_cursor(
+                    out,
+                    w,
+                    h,
+                    (rect.x, rect.y),
+                    (c.x as i32, c.y as i32),
+                    (c.xhot as u32, c.yhot as u32),
+                    c.width as u32,
+                    c.height as u32,
+                    &c.cursor_image,
+                );
+            }
+        }
+    }
+
+    // A window may be resized or remapped between frames. Name the current
+    // backing pixmap and release it after the read. Never read the root on error.
+    fn grab_window(&mut self, id: Window, rect: Rect, isolated: bool) -> Result<Vec<u8>> {
+        if !isolated {
+            return self.grab(rect);
+        }
+        let pixmap = self.conn.generate_id()?;
+        self.conn.composite_name_window_pixmap(id, pixmap)?.check()?;
+        let reply = self.conn.get_image(
+            ImageFormat::Z_PIXMAP, pixmap, 0, 0, rect.width as u16, rect.height as u16, !0,
+        )?.reply();
+        self.conn.free_pixmap(pixmap)?;
+        let mut image = reply?.data;
+        if image.len() != rect.width as usize * rect.height as usize * 4 {
+            bail!("unexpected XComposite window format");
+        }
+        self.draw_cursor(&mut image, rect);
+        Ok(image)
+    }
+
     /// Read `rect` of the root as BGRA (`rect.width * rect.height * 4`
     /// bytes). Whatever lies off the root is black. The pointer is drawn in.
     fn grab(&mut self, rect: Rect) -> Result<Vec<u8>> {
@@ -1064,26 +1095,7 @@ impl X11Grabber {
             }
             None => vec![0u8; len],
         };
-        if self.cursor {
-            if let Some(c) = self
-                .conn
-                .xfixes_get_cursor_image()
-                .ok()
-                .and_then(|c| c.reply().ok())
-            {
-                composite_cursor(
-                    &mut out,
-                    w,
-                    h,
-                    (rect.x, rect.y),
-                    (c.x as i32, c.y as i32),
-                    (c.xhot as u32, c.yhot as u32),
-                    c.width as u32,
-                    c.height as u32,
-                    &c.cursor_image,
-                );
-            }
-        }
+        self.draw_cursor(&mut out, rect);
         // The pointer may have been drawn past what was read.
         if self.cursor && visible.is_none_or(|(part, _, _)| part != rect) {
             blank_outside(&mut out, w, h, visible);
@@ -1363,6 +1375,7 @@ impl Letterbox {
 /// minimised, unmapped or closed, so the take shows the window as it last
 /// was rather than whatever moved into its place on screen.
 struct FrameSource {
+    window_only: bool,
     grabber: X11Grabber,
     target: Target,
     /// The display under a display or region take (`None` for a window).
@@ -1437,10 +1450,10 @@ impl FrameSource {
                 match window_read(rect, width, height) {
                     WindowRead::Exact(exact) => {
                         self.publish_content(None);
-                        self.grabber.grab(exact)?
+                        self.grabber.grab_window(id, exact, self.window_only)?
                     }
                     WindowRead::Scaled(whole) => {
-                        let pixels = self.grabber.grab(whole)?;
+                        let pixels = self.grabber.grab_window(id, whole, self.window_only)?;
                         self.publish_content(Some(letterbox_placement(
                             (whole.width, whole.height),
                             (width, height),
@@ -1605,14 +1618,24 @@ fn start_x11(
     fps: u32,
     source: Option<&CaptureSourceDto>,
     max_height: Option<u32>,
+    window_only: bool,
 ) -> Result<(ScreenCapturer, ScreenCaptureHandles)> {
     ensure_x11()?;
     let grabber = X11Grabber::open().map_err(|e| CaptureFailure::tag("x11_open_failed", e))?;
     let (target, rect, display_origin, anchor) = resolve_target(&grabber, source)?;
+    if let Target::Window { id, .. } = target {
+        if window_only {
+            // The server removes this client's redirect when the grabber disconnects.
+            grabber.conn.composite_query_version(0, 4)?.reply()?;
+            grabber.conn.composite_redirect_window(id, Redirect::AUTOMATIC)?.check()
+                .context("XComposite isolated window capture unavailable")?;
+        }
+    }
     let origin = anchor
         .is_some()
         .then(|| Arc::new(parking_lot::Mutex::new((rect.x as f64, rect.y as f64))));
     let mut frames = FrameSource {
+        window_only,
         grabber,
         target,
         anchor,
@@ -3316,7 +3339,7 @@ mod live_tests {
         let Some(_live) = live_display() else {
             return;
         };
-        let (capturer, mut handles) = ScreenCapturer::start(30, None, None).await.expect("start");
+        let (capturer, mut handles) = ScreenCapturer::start(30, None, None, false).await.expect("start");
         assert!(handles.width >= 2 && handles.height >= 2);
         let deadline = Instant::now() + Duration::from_secs(1);
         let mut frames = 0;
@@ -3346,7 +3369,7 @@ mod live_tests {
         };
         for fps in [30, 120] {
             let (capturer, mut handles) =
-                ScreenCapturer::start(fps, None, None).await.expect("start");
+                ScreenCapturer::start(fps, None, None, false).await.expect("start");
             while handles.video_rx.try_recv().is_ok() {}
             let started = Instant::now();
             let mut frames = 0u32;
@@ -3434,7 +3457,7 @@ mod live_tests {
             .expect("the virtual monitor is listed")
             .id;
         let (capturer, mut handles) =
-            ScreenCapturer::start(30, Some(&CaptureSourceDto::Display { id }), None)
+            ScreenCapturer::start(30, Some(&CaptureSourceDto::Display { id }), None, false)
                 .await
                 .expect("start");
         assert_eq!((handles.width, handles.height), (640, 360));
@@ -3490,7 +3513,7 @@ mod live_tests {
             .expect("the virtual monitor is listed")
             .id;
         let (capturer, mut handles) =
-            ScreenCapturer::start(30, Some(&CaptureSourceDto::Display { id }), None)
+            ScreenCapturer::start(30, Some(&CaptureSourceDto::Display { id }), None, false)
                 .await
                 .expect("start");
         let origin = capturer

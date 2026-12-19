@@ -1,6 +1,6 @@
 fn main() {
     #[cfg(target_os = "macos")]
-    {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rerun-if-changed=Info.plist");
         println!("cargo:rerun-if-changed=src/local/speech_permissions.h");
         println!("cargo:rerun-if-changed=src/agent_plan_auth.m");
