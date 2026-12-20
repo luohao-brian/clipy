@@ -9,15 +9,21 @@
 import * as capture from "./vendor/capture/index.js";
 import * as config from "./vendor/config/index.js";
 import * as transcribe from "./vendor/transcribe/index.js";
-import type { Deps } from "./ports.js";
+import type { Deps, TranscriptionConfig } from "./ports.js";
 import { speechEngineStatus } from "./speechEngine.js";
+
+function usesArk(cfg: TranscriptionConfig): cfg is Extract<TranscriptionConfig, { kind: "ark-agent-plan" | "ark-api" }> {
+  return cfg.kind === "ark-agent-plan" || cfg.kind === "ark-api";
+}
 
 export function realDeps(): Deps {
   return {
     // The engine lives in a folder of its own (downloaded on first use), so
     // the vendored package is told where; it cannot resolve it by name.
-    transcribe: (input, cfg, options) =>
-      transcribe.transcribe(input, cfg, { ...options, speechEngine: options?.speechEngine ?? speechEngineStatus().entry ?? undefined }),
+    transcribe: async (input, cfg, options) => {
+      if (usesArk(cfg)) return (await import("./agentPlan.js")).transcribe(input, cfg, options);
+      return transcribe.transcribe(input, cfg, { ...options, speechEngine: options?.speechEngine ?? speechEngineStatus().entry ?? undefined });
+    },
     downloadModel: (model, options) => transcribe.downloadModel(model, options),
     modelStatus: (model) => transcribe.modelStatus(model),
     modelInfo: (model) => {
