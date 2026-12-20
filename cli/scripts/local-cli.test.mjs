@@ -266,7 +266,7 @@ for (const profile of PROFILES) describe(`local runs never touch the network (${
     const moments = keyMomentsJson(arec);
     assert.deepEqual(moments.map((m) => [m.t_ms, m.frame_at_ms, m.source]), [[0, 1000, "narration"], [2000, 3000, "narration"]]);
     assert.match(moments[0].caption, /Before: Save is grey/);
-    assert.ok(arec.includes("Narration: proof frame 2/2 After: Save is blue"));
+    assert.ok(arec.includes("Mark: proof frame 2/2 After: Save is blue"));
     assertNoNetwork();
   });
 
@@ -276,7 +276,7 @@ for (const profile of PROFILES) describe(`local runs never touch the network (${
     assert.equal(r.code, 0, r.stderr);
     const result = JSON.parse(r.stdout);
     assert.equal(result.source.kind, "proof-video");
-    assert.equal(result.transcript.engine, "narration notes");
+    assert.match(result.transcript.engine, /no audio track/);
     const arec = await assertValidArec(result.arec);
     assert.ok(arec.includes("Dialog opened"));
     assert.ok(existsSync(silentVideo), "the supplied video is copied, not moved");
@@ -305,7 +305,7 @@ for (const profile of PROFILES) describe(`local runs never touch the network (${
     assert.equal(r.code, 0, r.stderr);
     const result = JSON.parse(r.stdout);
     assert.equal(result.source.kind, "web");
-    assert.equal(result.transcript.engine, "narration notes");
+    assert.match(result.transcript.engine, /no audio track/);
     const arec = await assertValidArec(result.arec);
     assert.ok(arec.includes("page loaded"));
     assert.ok(arec.includes("The recording has no audio track"));
@@ -333,7 +333,7 @@ for (const profile of PROFILES) describe(`local runs never touch the network (${
     const arec = await assertValidArec(join(out, "recording.arec"));
     const moments = keyMomentsJson(arec);
     assert.ok(moments.some((m) => m.source === "narration" && /Clicked Save/.test(m.caption)));
-    assert.ok(arec.includes("Narration: Clicked Save"));
+    assert.ok(arec.includes("Mark: Clicked Save"));
     assertNoNetwork();
   });
 

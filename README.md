@@ -60,11 +60,13 @@ Linux X11 和 Windows 桌面可以安装本地版应用、CLI、Skill 和 stdio 
 
 ## 数据流
 
+人工标记（`mark`、`--note`）保存在 `agent-marks.json` 和 AREC 的 `Agent marks` 段落中，按时间在本机截图。同一时刻可共用截图，完整标记分别保留。`transcript.json` 只保存语音转写或导入的字幕。没有转写或字幕时跳过文本模型，保留标记和操作规则选出的画面。
+
 | 服务 | 内容与接收域名 | Agent Plan 路径 | 标准 API 路径 |
 | --- | --- | --- | --- |
 | 实时语音 | 录屏混音，`wss://openspeech.bytedance.com` | `/api/v3/plan/sauc/bigmodel_async` | `/api/v3/sauc/bigmodel_async` |
 | 文件转写 | 重试、听写、会议分轨或导入视频的音频，`wss://openspeech.bytedance.com` | `/api/v3/plan/sauc/bigmodel_nostream` | `/api/v3/sauc/bigmodel_nostream` |
-| 文本 | 选帧所需的转写、标记和操作信息，或纪要所需的会议文字、标题和应用信息，`https://ark.cn-beijing.volces.com` | `/api/plan/v3/chat/completions` | `/api/v3/chat/completions` |
+| 文本 | 选帧所需的转写或字幕和操作信息，或纪要所需的会议文字、标题和应用信息，`https://ark.cn-beijing.volces.com` | `/api/plan/v3/chat/completions` | `/api/v3/chat/completions` |
 
 系统钥匙串分开保存密钥，`~/Library/Application Support/online.clipy.local/agent-plan.json` 只存服务选择及模型 ID。没有对应钥匙串记录时，进程可读取 `ARK_AGENT_PLAN_API_KEY`（套餐）、`ARK_API_KEY`（标准文本）或 `ARK_TTS_X_API_KEY`（标准语音）。桌面录制目录中的 `disclosure.json` 记录拟发送的接收方。请求失败不会切换服务。语音识别失败可在本地资料库重试。文本选帧失败会保留规则生成的时间点并记录原因。会议区分麦克风和通话轨，通话对端合并显示。
 

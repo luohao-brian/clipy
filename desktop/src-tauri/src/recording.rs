@@ -1350,12 +1350,6 @@ impl RecordingController {
         } else {
             0
         };
-        // The pump has drained the mixer, so the live transcript has every
-        // word it will get: let the processing worker finish it now, while
-        // the MP4 is probed and the first AREC written.
-        #[cfg(target_os = "macos")]
-        crate::local::live_stt::end_audio();
-
         // Zero bytes is the silent empty recording: capture opened without error, the UI showed a normal take,
         // and nothing came out. It produced no error and no event anywhere.
         let capture_failure = match (pump_failure, bytes_written) {
@@ -6818,33 +6812,14 @@ impl LiveAudioMixer {
         mixed_stats: &mut AudioSignalStats,
         frame: ffmpeg::frame::Audio,
     ) -> Result<()> {
-        // A Show take with a downloaded model also keeps a 16 kHz copy that
-        // the model transcribes ahead (`local::model_ahead`), so Stop does
-        // not wait for the model to read the sealed file again.
-        let live = crate::local::live_stt::is_active();
-        let ahead = crate::local::model_ahead::is_active();
-        if live || ahead || self.ark_feed.is_some() {
-            if let Some(pts) = frame.pts() {
-                let left = frame.plane::<f32>(0);
-                let right = frame.plane::<f32>(1);
-                let mono: Vec<f32> = left
-                    .iter()
-                    .zip(right)
-                    .map(|(l, r)| (l + r) * 0.5)
-                    .collect();
-                let pts = pts.max(0) as u64;
-                // The same muted, denoised mix that is about to be encoded.
-                if let Some(feed) = &mut self.ark_feed {
-                    feed.push(&mono, pts);
-                }
-                if live {
-                    let recording_ms = pts * 1000 / SAMPLE_RATE as u64;
-                    crate::local::live_stt::push(&mono, SAMPLE_RATE as u32, 1, recording_ms);
-                }
-                if ahead {
-                    crate::local::model_ahead::push(&mono, SAMPLE_RATE as u32, pts);
-                }
-            }
+        if let (Some(feed), Some(pts)) = (&mut self.ark_feed, frame.pts()) {
+            let mono: Vec<f32> = frame
+                .plane::<f32>(0)
+                .iter()
+                .zip(frame.plane::<f32>(1))
+                .map(|(l, r)| (l + r) * 0.5)
+                .collect();
+            feed.push(&mono, pts.max(0) as u64);
         }
         mixed_stats.observe_frame(&frame);
         encoder.queue_audio(frame)

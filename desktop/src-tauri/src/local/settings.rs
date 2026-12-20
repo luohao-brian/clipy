@@ -1,25 +1,10 @@
 //! Use the same Ark profile for the recorder and bridge.
 use clipy_local_edition::settings::{
-    to_dto, transcription_plan, KeyFile, LocalModelId, LocalModelStatusDto,
-    LocalSettingsDto, Platform, StoredSettings, TranscriptionPlan,
+    to_dto, KeyFile, LocalModelId, LocalModelStatusDto, LocalSettingsDto, StoredSettings,
 };
+#[cfg(target_os = "linux")]
+use clipy_local_edition::settings::{transcription_plan, TranscriptionPlan};
 use tauri::{AppHandle, Runtime};
-use tauri_plugin_store::StoreExt;
-
-use crate::commands::SETTINGS_STORE;
-
-/// `settings.json` key: the user turned the automatic model download off
-/// (cancelled a download, or removed a model).
-const AUTO_DECLINED_KEY: &str = "local_edition_model_auto_declined";
-
-/// Waits between automatic download attempts that failed (offline, a
-/// server error), then it stops until the next launch or recording.
-const RETRY_AFTER_SECS: [u64; 4] = [60, 300, 900, 3600];
-
-/// Saves read, change and write two files; one at a time.
-static SAVE: parking_lot::Mutex<()> = parking_lot::const_mutex(());
-
-pub(crate) const PLATFORM: Platform = Platform::current();
 
 /// What `settings.json` holds, or the defaults.
 pub(crate) fn load_settings<R: Runtime>(app: &AppHandle<R>) -> StoredSettings {
@@ -54,38 +39,9 @@ pub(crate) fn load_keys(settings: &StoredSettings) -> KeyFile {
 
 #[tauri::command]
 pub fn get_local_settings(app: AppHandle) -> Result<LocalSettingsDto, String> {
-    let settings=load_settings(&app);
+    let settings = load_settings(&app);
     Ok(to_dto(&settings, &load_keys(&settings)))
 }
-
-/// What the unset "Transcribe with" choice depends on.
-#[allow(dead_code)]
-#[derive(Clone, Copy)]
-struct CloudDefault {
-    /// This install starts on Clipy cloud (every PC, a new Mac).
-    starts_on_cloud: bool,
-    signed_in: bool,
-    /// The user picked an engine on the computer themselves.
-    picked_by_user: bool,
-    /// A downloaded model is installed and in use (the automatic download's
-    /// included).
-    model_in_use: bool,
-    /// Stay on Clipy cloud once the model is in, with the model as the
-    /// fallback (a low-end PC).
-    keeps_cloud: bool,
-}
-
-/// The unset "Transcribe with" choice: Clipy cloud while starting out and
-/// signed in, until the downloaded model is in use, unless the user picked
-/// an engine themselves.
-#[allow(dead_code)]
-fn clipy_by_default(d: CloudDefault) -> bool {
-    d.starts_on_cloud && d.signed_in && !d.picked_by_user && (!d.model_in_use || d.keeps_cloud)
-}
-
-/// Why "Transcribe with" recommends Clipy cloud here, for Settings: on a PC
-/// it is the default, and a low-end one gets its memory and processor count
-/// named.
 
 #[tauri::command]
 pub fn local_model_status() -> Vec<LocalModelStatusDto> {
@@ -97,169 +53,17 @@ pub fn local_model_status() -> Vec<LocalModelStatusDto> {
 
 #[tauri::command]
 pub async fn download_local_model(app: AppHandle, model: LocalModelId) -> Result<(), String> {
-    // Asking for a model is the opposite of turning the download down.
-    set_auto_declined(&app, false);
     downloads::download(app, model).await
 }
 
-/// Stops a running download (command 5 of the contract). Nothing is
-/// installed, and the download's own caller rejects with "The download was
-/// cancelled." The model then no longer downloads by itself.
 #[tauri::command]
-pub fn cancel_local_model_download(app: AppHandle, model: LocalModelId) {
-    if downloads::running(model) {
-        set_auto_declined(&app, true);
-    }
+pub fn cancel_local_model_download(model: LocalModelId) {
     downloads::cancel(model);
 }
 
-/// Deletes a downloaded model so it reads as not installed and can be
-/// downloaded again. Rejects, with a message the screen shows, while the model
-/// is downloading or a transcription is using it. The model then no longer
-/// downloads by itself.
 #[tauri::command]
-pub async fn remove_local_model(app: AppHandle, model: LocalModelId) -> Result<(), String> {
-    downloads::remove(model).await?;
-    set_auto_declined(&app, true);
-    Ok(())
-}
-
-/// Whether the user turned the automatic download off.
-pub(crate) fn auto_declined<R: Runtime>(app: &AppHandle<R>) -> bool {
-    app.store(SETTINGS_STORE)
-        .ok()
-        .and_then(|store| store.get(AUTO_DECLINED_KEY))
-        .and_then(|value| value.as_bool())
-        .unwrap_or(false)
-}
-
-fn set_auto_declined<R: Runtime>(app: &AppHandle<R>, declined: bool) {
-    if auto_declined(app) == declined {
-        return;
-    }
-    let saved = app.store(SETTINGS_STORE).map(|store| {
-        store.set(AUTO_DECLINED_KEY, declined);
-        store.save()
-    });
-    if !matches!(saved, Ok(Ok(()))) {
-        tracing::warn!(declined, "could not save the automatic model download choice");
-    }
-}
-
-/// The on-device model the settings use, when that is the plan.
-fn chosen_local_model<R: Runtime>(app: &AppHandle<R>) -> Option<LocalModelId> {
-    match transcription_plan(&load_settings(app)) {
-        TranscriptionPlan::Local(model) => Some(model),
-        _ => None,
-    }
-}
-
-/// Whether a download of `model` is running now.
-pub(crate) fn model_download_running(model: LocalModelId) -> bool {
-    downloads::running(model)
-}
-
-/// How far a running download of `model` is, in percent.
-pub(crate) fn model_download_percent(model: LocalModelId) -> Option<u32> {
-    downloads::percent(model)
-}
-
-/// Download `model`, or join the download already running.
-pub(crate) async fn download_model<R: Runtime>(
-    app: AppHandle<R>,
-    model: LocalModelId,
-) -> Result<(), String> {
-    downloads::download(app, model).await
-}
-
-enum Ensured {
-    /// Installed, or nothing to download (a provider, no transcription, or
-    /// the user turned the download off).
-    Done,
-    Failed,
-}
-
-/// Download the chosen model unless it is there or the user said no.
-async fn ensure_model<R: Runtime>(app: &AppHandle<R>) -> Ensured {
-    let Some(model) = chosen_local_model(app) else {
-        return Ensured::Done;
-    };
-    if downloads::installed(model) || auto_declined(app) {
-        return Ensured::Done;
-    }
-    tracing::info!(model = model.id(), "downloading the transcription model by itself");
-    match downloads::download(app.clone(), model).await {
-        Ok(()) => Ensured::Done,
-        // Cancelled by the user: `cancel_local_model_download` recorded it.
-        Err(_) if auto_declined(app) => Ensured::Done,
-        Err(_) => Ensured::Failed,
-    }
-}
-
-/// A fresh install that never saved its settings gets the model for its
-/// language: All languages on a PC that is not in English.
-#[cfg(target_os = "windows")]
-fn first_run_model_for_language<R: Runtime>(app: &AppHandle<R>) {
-    let _one_at_a_time = SAVE.lock();
-    let Ok(store) = app.store(SETTINGS_STORE) else {
-        return;
-    };
-    if store.get(clipy_local_edition::settings::STORE_KEY).is_some() {
-        return;
-    }
-    let locale = super::system_language();
-    let model = clipy_local_edition::settings::first_run_model(locale.as_deref());
-    let mut settings = StoredSettings::defaults(PLATFORM);
-    if settings.transcription.local_model == Some(model) {
-        return;
-    }
-    settings.transcription.local_model = Some(model);
-    store.set(clipy_local_edition::settings::STORE_KEY, settings.to_value());
-    if store.save().is_err() {
-        tracing::warn!("could not save the first-run transcription model");
-    } else {
-        tracing::info!(model = model.id(), "first run: transcription model chosen by language");
-    }
-}
-
-/// Windows: at launch, download the chosen model if it is missing, retrying
-/// a failed attempt after a while. Nothing to do on other platforms (the Mac
-/// transcribes with Apple Speech).
-pub(crate) fn spawn_model_setup<R: Runtime>(app: AppHandle<R>) {
-    if !cfg!(target_os = "windows") {
-        return;
-    }
-    tauri::async_runtime::spawn(async move {
-        // Let the app finish starting first.
-        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-        #[cfg(target_os = "windows")]
-        first_run_model_for_language(&app);
-        let mut waits = RETRY_AFTER_SECS.iter();
-        loop {
-            match ensure_model(&app).await {
-                Ensured::Done => return,
-                Ensured::Failed => {
-                    let Some(&wait) = waits.next() else {
-                        return;
-                    };
-                    tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
-                }
-            }
-        }
-    });
-}
-
-/// A recording is starting: if the model is still missing (the launch
-/// attempt failed offline, say), try again now, so it can be ready when the
-/// take ends.
-pub(crate) fn kick_model_download<R: Runtime>(app: &AppHandle<R>) {
-    if !cfg!(target_os = "windows") {
-        return;
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let _ = ensure_model(&app).await;
-    });
+pub async fn remove_local_model(model: LocalModelId) -> Result<(), String> {
+    downloads::remove(model).await
 }
 
 /// Model downloads on Windows and Linux, through
@@ -433,7 +237,7 @@ mod downloads {
     }
 }
 
-/// The Mac transcribes with Apple Speech and downloads no model; the
+/// Local recordings use Ark. On macOS there are no downloads here. The
 /// WebView shows the model rows on Windows and Linux only.
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 mod downloads {
@@ -465,50 +269,6 @@ mod downloads {
         _app: AppHandle<R>,
         _model: LocalModelId,
     ) -> Result<(), String> {
-        Err("This Mac transcribes on the device with Apple Speech, so there is no model to download.".into())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{clipy_by_default, CloudDefault};
-
-    /// Someone starting out, signed in, before the model downloaded.
-    const STARTING: CloudDefault = CloudDefault {
-        starts_on_cloud: true,
-        signed_in: true,
-        picked_by_user: false,
-        model_in_use: false,
-        keeps_cloud: false,
-    };
-
-    #[test]
-    fn someone_starting_out_uses_clipy_cloud_until_the_model_is_in() {
-        assert!(clipy_by_default(STARTING));
-        // The automatic download finished: the model takes over.
-        assert!(!clipy_by_default(CloudDefault { model_in_use: true, ..STARTING }));
-        // A low-end PC stays on Clipy cloud, the model as its fallback.
-        assert!(clipy_by_default(CloudDefault {
-            model_in_use: true,
-            keeps_cloud: true,
-            ..STARTING
-        }));
-    }
-
-    #[test]
-    fn a_choice_the_user_made_is_kept() {
-        assert!(!clipy_by_default(CloudDefault { picked_by_user: true, ..STARTING }));
-        assert!(!clipy_by_default(CloudDefault {
-            picked_by_user: true,
-            model_in_use: true,
-            keeps_cloud: true,
-            ..STARTING
-        }));
-    }
-
-    #[test]
-    fn signed_out_or_an_older_mac_never_defaults_to_the_cloud() {
-        assert!(!clipy_by_default(CloudDefault { signed_in: false, ..STARTING }));
-        assert!(!clipy_by_default(CloudDefault { starts_on_cloud: false, ..STARTING }));
+        Err("Local recordings use Ark. No model download is required.".into())
     }
 }

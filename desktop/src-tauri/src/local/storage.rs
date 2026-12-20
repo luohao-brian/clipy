@@ -2,7 +2,7 @@
 //! capture may remove its fixed output. Listing, upgrades and retries never do.
 use super::{
     click_frames, edition, read_interactions, write_arec, write_json, Moment, Status, Transcript,
-    FRAME_GAPS, NARRATION_PREFIX,
+    marks_section, NarrationNote, AGENT_MARKS, FRAME_GAPS,
 };
 use anyhow::{ensure, Context, Result};
 use clipy_local_edition::{
@@ -129,7 +129,7 @@ fn verify(dir: &Path, meta: &Value) -> Result<Evidence> {
         ensure!(
             transcript.segments.iter().any(|s| s["text"]
                 .as_str()
-                .is_some_and(|s| !s.trim().is_empty() && !s.starts_with(NARRATION_PREFIX))),
+                .is_some_and(|s| !s.trim().is_empty())),
             "未识别到有效语音"
         );
         let words: Vec<Value> = read(&dir.join("speech-words.json"))?;
@@ -142,6 +142,10 @@ fn verify(dir: &Path, meta: &Value) -> Result<Evidence> {
             && doc.contains("[transcript.json](transcript.json)"),
         "AREC 不完整"
     );
+    if dir.join(AGENT_MARKS).try_exists()? {
+        let notes: Vec<NarrationNote> = read(&dir.join(AGENT_MARKS))?;
+        ensure!(doc.contains(&marks_section(&notes)), "标记与 AREC 不一致");
+    }
     for s in &transcript.segments {
         let text = s["text"]
             .as_str()

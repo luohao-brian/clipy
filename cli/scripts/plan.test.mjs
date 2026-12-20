@@ -123,6 +123,21 @@ test("light import drops only the private copy, full keeps a playable copy, erro
     if (mode === "full") assert.deepEqual(readFileSync(data.video), original);
     else assert.throws(() => readFileSync(join(output,"recording.mp4")), {code:"ENOENT"});
   }
+  const marked = join(dir, "marked");
+  const notes = run("context", "import", file, "--out", marked, "--storage", "light",
+    "--note", "0.5:First mark", "--note", "0.5:Second mark");
+  assert.equal(notes.status, 0, notes.stdout);
+  const result = JSON.parse(notes.stdout);
+  assert.equal(result.planner, "rules");
+  assert.equal(result.modelFallback, null);
+  assert.equal(result.videoRetained, false);
+  const read = name => JSON.parse(readFileSync(join(marked, name + ".json"), "utf8"));
+  assert.deepEqual(read("transcript").segments, []);
+  assert.deepEqual(read("agent-marks").map(n => n.text), ["First mark", "Second mark"]);
+  assert.deepEqual(read("frames").map(f => [f.source, f.timestampMs]), [["narration", 500]]);
+  const arec = readFileSync(result.arec, "utf8");
+  assert.match(arec, /## Agent marks\n\n> 500 ms: First mark\n\n> 500 ms: Second mark/);
+  assert.doesNotMatch(arec.split("## Transcript\n")[1], /First mark|Second mark/);
   const bad = join(dir, "invalid.mp4");
   writeFileSync(bad, "not a movie");
   const output = join(dir,"failed");

@@ -76,6 +76,7 @@ export interface ArecInput {
   createdAt: string;
   durationMs: number;
   origin: ArecOrigin;
+  marks?: readonly { startMs: number; text: string }[];
   transcript: {
     /** Pending until transcription has run. */
     ready: boolean;
@@ -325,6 +326,10 @@ export function renderLocalArec(input: ArecInput): string {
     push("Interaction evidence was not captured.", "");
   }
 
+  if (input.marks?.length) {
+    push("## Agent marks", "");
+    for (const mark of input.marks) push("> " + mark.startMs + " ms: " + inline(mark.text), "");
+  }
   push("## Transcript", "");
   if (!input.transcript.ready) {
     push("Transcript pending: it is being prepared. Re-read this file for updates.", "");

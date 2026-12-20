@@ -602,22 +602,12 @@ fn read_screen_names() -> Vec<String> {
 /// for the sessions they open from now on (SFSpeech rotations), and always
 /// reach the spelling pass.
 fn deliver(dir: &Path, names: Vec<String>) {
-    let late = {
-        let mut take = TAKE.lock();
-        let Some(current) = take.as_mut().filter(|t| t.dir == dir) else {
-            return;
-        };
-        let late = Instant::now() > current.deadline && !names.is_empty();
-        current.names = Some(names);
-        TAKE_READY.notify_all();
-        late
+    let mut take = TAKE.lock();
+    let Some(current) = take.as_mut().filter(|t| t.dir == dir) else {
+        return;
     };
-    #[cfg(target_os = "macos")]
-    if late {
-        crate::local::live_stt::refresh_context();
-    }
-    #[cfg(not(target_os = "macos"))]
-    let _ = late;
+    current.names = Some(names);
+    TAKE_READY.notify_all();
 }
 
 /// The screen names of the take in `dir`, empty for any other take.
@@ -725,16 +715,6 @@ pub fn live_contextual_strings_json() -> String {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn saved_contextual_strings_json() -> String {
     to_json(&screen_names::contextual_strings(&CURRENT.read(), &[]))
-}
-
-/// The current take's phrases without waiting, for a refresh after late
-/// screen names.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn current_contextual_strings_json() -> String {
-    to_json(&screen_names::contextual_strings(
-        &CURRENT.read(),
-        &current_names(),
-    ))
 }
 
 /// Applies the spelling pass to transcript segments (`startMs`, `endMs`,

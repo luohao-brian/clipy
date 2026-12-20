@@ -1,9 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <AVFoundation/AVFoundation.h>
-#import <Speech/Speech.h>
 #import <ImageIO/ImageIO.h>
 #import <pthread.h>
-#import "speech_permissions.h"
 
 static NSError *LocalError(NSString *message) {
     return [NSError errorWithDomain:@"ClipyLocal" code:1 userInfo:@{NSLocalizedDescriptionKey: message}];
@@ -71,10 +69,6 @@ static NSDictionary *RetryFrame(AVAsset *asset, NSDictionary *request, NSString 
 
 static NSDictionary *Run(NSDictionary *input, NSError **error) {
     NSString *op = input[@"op"];
-    if ([op isEqual:@"check"] || [op isEqual:@"transcribe"]) {
-        NSString *configurationError = ClipySpeechConfigurationError();
-        if (configurationError) { *error = LocalError(configurationError); return nil; }
-    }
     // Background while the capture pump owns the machine; user-initiated once
     // the recording has stopped and the popup is showing a spinner for this
     // exact work. Background QoS is confined to the efficiency cores and yields
@@ -97,25 +91,6 @@ static NSDictionary *Run(NSDictionary *input, NSError **error) {
     if ([op isEqual:@"trash"]) {
         if (![[NSFileManager defaultManager] trashItemAtURL:[NSURL fileURLWithPath:input[@"directory"]] resultingItemURL:nil error:error]) return nil;
         return @{};
-    }
-    if ([op isEqual:@"check"]) {
-        SFSpeechRecognizer *recognizer = [[SFSpeechRecognizer alloc] initWithLocale:[NSLocale currentLocale]];
-        if (!recognizer.supportsOnDeviceRecognition) {
-            *error = LocalError(@"Apple on-device transcription is unavailable for this Mac or system language. No audio will be sent to Apple. Enable Dictation for your language in System Settings and try again."); return nil;
-        }
-        // Ask only when the user has not answered yet: asking again once it is
-        // granted is a round trip to the privacy daemon on every take start.
-        if ([input[@"authorize"] boolValue] && [SFSpeechRecognizer authorizationStatus] == SFSpeechRecognizerAuthorizationStatusNotDetermined) {
-            dispatch_semaphore_t done = dispatch_semaphore_create(0);
-            [SFSpeechRecognizer requestAuthorization:^(SFSpeechRecognizerAuthorizationStatus status) { (void)status; dispatch_semaphore_signal(done); }];
-            if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 120 * NSEC_PER_SEC))) {
-                *error = LocalError(@"Speech permission request timed out."); return nil;
-            }
-        }
-        if ([input[@"authorize"] boolValue] && [SFSpeechRecognizer authorizationStatus] != SFSpeechRecognizerAuthorizationStatusAuthorized) {
-            *error = LocalError(@"Allow Speech Recognition for Clipy in System Settings to use Local mode. Audio stays on this Mac."); return nil;
-        }
-        return @{@"onDevice": @YES, @"locale": recognizer.locale.localeIdentifier};
     }
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:input[@"video"]] options:@{AVURLAssetPreferPreciseDurationAndTimingKey: @YES}];
     if ([op isEqual:@"duration"]) {
@@ -189,98 +164,8 @@ static NSDictionary *Run(NSDictionary *input, NSError **error) {
         }];
         @synchronized (results) { return @{@"frames": [results copy]}; }
     }
-    if (![op isEqual:@"transcribe"]) { *error = LocalError(@"Unknown local operation."); return nil; }
-    NSArray *tracks = [asset tracksWithMediaType:AVMediaTypeAudio];
-    if (tracks.count == 0) return @{@"segments": @[], @"gap": @"No audio track captured."};
-    // Check Apple Speech availability before reading audio so an unauthorized or
-    // unsupported recognizer fails fast without writing intermediate WAVs.
-    SFSpeechRecognizer *recognizer = [[SFSpeechRecognizer alloc] initWithLocale:[NSLocale currentLocale]];
-    if (!recognizer.supportsOnDeviceRecognition) { *error = LocalError(@"On-device speech became unavailable; audio remains local."); return nil; }
-    if ([SFSpeechRecognizer authorizationStatus] != SFSpeechRecognizerAuthorizationStatusAuthorized) {
-        *error = LocalError(@"Speech Recognition permission is not granted."); return nil;
-    }
-    AVAssetReader *reader = [[AVAssetReader alloc] initWithAsset:asset error:error];
-    if (!reader) return nil;
-    double start = [input[@"start"] doubleValue];
-    reader.timeRange = CMTimeRangeMake(CMTimeMakeWithSeconds(start, 48000), CMTimeMakeWithSeconds([input[@"duration"] doubleValue], 48000));
-    NSDictionary *format = @{AVFormatIDKey: @(kAudioFormatLinearPCM), AVSampleRateKey: @16000,
-        AVNumberOfChannelsKey: @1, AVLinearPCMBitDepthKey: @16, AVLinearPCMIsFloatKey: @NO,
-        AVLinearPCMIsBigEndianKey: @NO, AVLinearPCMIsNonInterleaved: @NO};
-    AVAssetReaderAudioMixOutput *output = [[AVAssetReaderAudioMixOutput alloc] initWithAudioTracks:tracks audioSettings:format];
-    [reader addOutput:output];
-    if (![reader startReading]) { *error = reader.error; return nil; }
-    NSFileHandle *file = nil;
-    NSString *audioPath = input[@"audio"];
-    [[NSFileManager defaultManager] createFileAtPath:audioPath contents:[NSMutableData dataWithLength:44] attributes:@{NSFilePosixPermissions: @0600}];
-    file = [NSFileHandle fileHandleForWritingAtPath:audioPath];
-    [file seekToEndOfFile];
-    uint32_t bytes = 0;
-    double audioStart = start;
-    CMSampleBufferRef sample;
-    while ((sample = [output copyNextSampleBuffer])) {
-        if (bytes == 0) {
-            double pts = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
-            if (isfinite(pts)) audioStart = MAX(start, pts);
-        }
-        CMBlockBufferRef block = CMSampleBufferGetDataBuffer(sample);
-        size_t length = block ? CMBlockBufferGetDataLength(block) : 0;
-        NSMutableData *data = [NSMutableData dataWithLength:length];
-        if (block && CMBlockBufferCopyDataBytes(block, 0, length, data.mutableBytes) == kCMBlockBufferNoErr) {
-            [file writeData:data]; bytes += (uint32_t)length;
-        }
-        CFRelease(sample);
-    }
-    if (reader.status == AVAssetReaderStatusFailed) { [file closeFile]; *error = reader.error; return nil; }
-    // Mono 16-bit 16 kHz little-endian PCM WAV, retained as local evidence.
-    uint8_t header[44] = {'R','I','F','F',0,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,1,0,1,0,0x80,0x3e,0,0,0,0x7d,0,0,2,0,16,0,'d','a','t','a'};
-    uint32_t riff = bytes + 36; memcpy(header + 4, &riff, 4); memcpy(header + 40, &bytes, 4);
-    [file seekToFileOffset:0]; [file writeData:[NSData dataWithBytes:header length:44]]; [file closeFile];
-    if (!bytes) return @{@"segments": @[], @"gap": @"No audio samples in this range."};
-    NSOperationQueue *queue = [[NSOperationQueue alloc] init];
-    queue.qualityOfService = NSQualityOfServiceBackground; queue.maxConcurrentOperationCount = 1;
-    recognizer.queue = queue;
-    SFSpeechURLRecognitionRequest *request = [[SFSpeechURLRecognitionRequest alloc] initWithURL:[NSURL fileURLWithPath:audioPath]];
-    request.requiresOnDeviceRecognition = YES;
-    request.shouldReportPartialResults = NO;
-    // The transcription dictionary's words, which the recognizer prefers.
-    id contextual = input[@"contextualStrings"];
-    if ([contextual isKindOfClass:NSArray.class] && [(NSArray *)contextual count]) {
-        NSMutableArray<NSString *> *words = [NSMutableArray array];
-        for (id value in (NSArray *)contextual) {
-            if ([value isKindOfClass:NSString.class] && [(NSString *)value length]) [words addObject:value];
-        }
-        if (words.count) request.contextualStrings = words;
-    }
-    dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    __block NSDictionary *result = nil;
-    __block NSError *speechError = nil;
-    SFSpeechRecognitionTask *task = [recognizer recognitionTaskWithRequest:request resultHandler:^(SFSpeechRecognitionResult *value, NSError *failure) {
-        if (value.isFinal) {
-            NSMutableArray *segments = [NSMutableArray array];
-            for (SFTranscriptionSegment *segment in value.bestTranscription.segments) {
-                double end = start + [input[@"duration"] doubleValue];
-                if (audioStart + segment.timestamp >= end) continue;
-                [segments addObject:@{@"startMs": @((uint64_t)((audioStart + segment.timestamp) * 1000)),
-                    @"endMs": @((uint64_t)(MIN(end, audioStart + segment.timestamp + segment.duration) * 1000)), @"text": segment.substring}];
-            }
-            result = @{@"segments": segments}; dispatch_semaphore_signal(done);
-        } else if (failure) { speechError = failure; dispatch_semaphore_signal(done); }
-    }];
-    BOOL completed = NO;
-    for (NSUInteger second = 0; second < 180; second++) {
-        if (input[@"cancel"] && [[NSFileManager defaultManager] fileExistsAtPath:input[@"cancel"]]) {
-            [task cancel]; *error = LocalError(@"Local transcription cancelled."); return nil;
-        }
-        if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)) == 0) { completed = YES; break; }
-    }
-    if (!completed) {
-        [task cancel]; *error = LocalError(@"Apple transcription timed out. Audio is saved locally for retry."); return nil;
-    }
-    if (!result && [speechError.domain isEqual:@"kAFAssistantErrorDomain"] && speechError.code == 1110) {
-        return @{@"segments": @[], @"gap": @"Apple detected no speech in this audio range; the recorded audio is unchanged."};
-    }
-    if (!result) { *error = speechError ?: LocalError(@"Apple returned no transcript."); return nil; }
-    return result;
+    *error = LocalError(@"Unknown local operation.");
+    return nil;
 }
 
 char *clipy_local_native(const char *json) {

@@ -1,5 +1,7 @@
 # Clipy Local CLI
 
+人工标记（`mark`、`--note`）保存在 `agent-marks.json` 和 AREC 的 `Agent marks` 段落中，按时间在本机截图。同一时刻可共用截图，完整标记分别保留。`transcript.json` 只保存语音转写或导入的字幕。没有转写或字幕时跳过文本模型，保留标记和操作规则选出的画面。
+
 CLI 通过本机 Unix 套接字（macOS、Linux）或 Windows 命名管道控制 Clipy Local。AREC 与截图保存在用户目录中。在「设置 → 模型与转写」列表中分别配置方舟 Agent Plan（默认）和方舟 API。点击名称进入详情，「保存配置」只保存所选服务。在列表的「当前」列选择接入点，语音和文本一起切换。每套服务独立选择预设文本模型。录制时已开启的音轨随录制实时发送到该服务，停止后在本机提取关键点击前后画面。运行 `clipy --help` 查看本地命令。
 
 桌面端和 CLI 共用应用数据目录中 `agent-plan.json` 的服务选择和模型 ID。默认位置如下。
@@ -58,6 +60,6 @@ node scripts/package-desktop.mjs win32 "$RELEASE" "$OUTPUT" "$FFMPEG_DIR"
 
 ## 构建与验证
 
-在项目的 cli 目录构建，默认复用同一工程 ../desktop 的前端依赖和语音识别源码。可通过 `CLIPY_DESKTOP_SOURCE` 指定另一份桌面端源代码。需要 Node 22 以上和 Rust。执行 `npm ci --ignore-scripts`、`npm test` 后，通过 `npm pack --ignore-scripts` 制作本机包。仅打包本地命令及使用同一份 Rust 实现的语音助手。使用 `npm install --global --ignore-scripts ./clipy-cli-0.24.0-local.8.tgz` 安装，并将 `skills/clipy/SKILL.md` 安装到 `~/.agents/skills/clipy/SKILL.md`。
+在项目的 cli 目录构建，默认复用同一工程 ../desktop 的前端依赖和语音识别源码。可通过 `CLIPY_DESKTOP_SOURCE` 指定另一份桌面端源代码。需要 Node 22 以上和 Rust。执行 `npm ci --ignore-scripts`、`npm test` 后，通过 `npm pack --ignore-scripts` 制作本机包。仅打包本地命令及使用同一份 Rust 实现的语音助手。使用 `npm install --global --ignore-scripts ./clipy-cli-0.24.0-local.9.tgz` 安装，并将 `skills/clipy/SKILL.md` 安装到 `~/.agents/skills/clipy/SKILL.md`。
 
 直接阅读已有 AREC 无需网络。模型调用失败时不切换供应商，CLI 报告部分结果并返回非零退出码。操作步骤见 [本地技能](skills/clipy/SKILL.md)。

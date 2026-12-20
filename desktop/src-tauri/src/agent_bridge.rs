@@ -759,18 +759,6 @@ fn agent_bearer(_app: &AppHandle, _mode: RecordingMode) -> Result<String, String
     Ok(String::new())
 }
 
-/// The checks a Local take runs before capture, the same as the
-/// start_recording command: in the official app, sign-in and recording
-/// access; in both, screen and speech permissions. Uploading takes need none.
-async fn agent_preflight(app: &AppHandle, mode: RecordingMode) -> Result<(), String> {
-    if mode != RecordingMode::Local {
-        return Ok(());
-    }
-    crate::local::preflight_new_recording(app)
-        .await
-        .map_err(|err| err_json("start_failed", &format!("{err:#}")))
-}
-
 async fn cmd_start(app: &AppHandle, req: BridgeRequest) -> String {
     if let Err(message) = crate::capture::ensure_supported() {
         return err_json("start_failed", &message);
@@ -819,10 +807,6 @@ async fn cmd_start(app: &AppHandle, req: BridgeRequest) -> String {
         .max_sec
         .unwrap_or(DEFAULT_MAX_SEC)
         .clamp(1, HARD_CAP_SEC);
-
-    if let Err(err) = agent_preflight(app, mode).await {
-        return err;
-    }
 
     // `req.source` picks the display/window/area (None = the app's default,
     // primary display). Audio comes from `agent_audio_options` — the

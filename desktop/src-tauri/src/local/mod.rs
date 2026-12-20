@@ -2,17 +2,10 @@
 //! provider during capture. Only text and structured events go to the planner.
 //! Frame extraction reads the local video. Each recipient is recorded first.
 mod edition;
-/// macOS live transcription: microphone PCM straight from the capture pump.
+/// Apple Speech is used by standalone Mac dictation only.
 #[cfg(target_os = "macos")]
 pub mod live_stt;
-/// A Show take's downloaded model, run on the take's audio while it records
-/// (macOS). Built on every desktop platform so its logic is checked and
-/// tested everywhere.
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) mod model_ahead;
-/// FFmpeg reads. On macOS only `extract_pcm` is used, for a downloaded
-/// transcription model.
+/// Media decoding for frame extraction and transcription retries.
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos", test))]
 #[cfg_attr(all(target_os = "macos", not(test)), allow(dead_code))]
 mod media;
@@ -42,16 +35,6 @@ const DEVICE: &str = if cfg!(target_os = "macos") {
 } else {
     "PC"
 };
-#[cfg(target_os = "macos")]
-const TRANSCRIBING_MESSAGE: &str = "Transcribing on this Mac in the background";
-#[cfg(target_os = "windows")]
-const TRANSCRIBING_MESSAGE: &str = "Waiting for the recording to finish, then transcribing through Clipy";
-/// The AREC's statement of what leaves the machine.
-#[cfg(target_os = "macos")]
-const EVIDENCE_BOUNDARY: &str = "Video, audio and screenshots stay on this Mac. Only the transcript, sampled interactions and capture geometry are eligible to be sent to Clipy for moment selection through OpenRouter.";
-#[cfg(target_os = "windows")]
-const EVIDENCE_BOUNDARY: &str = "Video and screenshots stay on this PC. A compressed copy of the audio is sent to Clipy for transcription. Clipy attempts to delete that copy after processing; interrupted uploads or failed deletions can leave it in object storage temporarily. The transcript, sampled interactions and capture geometry are eligible to be sent to Clipy for moment selection through OpenRouter.";
-
 use anyhow::{anyhow, bail, Context, Result};
 use clipy_local_edition::disclosure::BOUNDARY_INTRO;
 use serde::{Deserialize, Serialize};
@@ -66,7 +49,6 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-const TRANSCRIPT_CHUNK_MS: u64 = 10_000;
 /// A local recording is a working artifact for one task, so it expires by age
 /// rather than by a size cap: a cap would evict the repro still being worked on
 /// because longer recordings were made after it. Expiry moves the folder to the
@@ -198,9 +180,7 @@ struct Transcript {
     through_ms: u64,
     segments: Vec<Value>,
     gaps: Vec<String>,
-    /// The language the engine transcribed in: the locale Apple Speech used,
-    /// or what a downloaded model reported. `None` when unknown (Windows,
-    /// a model that detected nothing, transcripts written before this).
+    /// Language reported by the speech engine, when available.
     /// Filler removal only runs on a transcript known to be English.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     language: Option<String>,
@@ -235,10 +215,7 @@ impl Moment {
 
 const MOMENT_SOURCES: [&str; 7] = ["spoken", "fused", "flare", "draw", "click", "hover", "narration"];
 
-/// Marks an agent added through the bridge while recording, written into the
-/// take folder before Stop. Processing turns each into narration: a transcript
-/// segment and a key moment with a frame, as the CLI's local pipeline does
-/// for notes (cli/src/local/pipeline.ts narrationSegments/narrationMoments).
+/// Timestamped agent notes live beside the transcript and are framed locally.
 pub(crate) const AGENT_MARKS: &str = "agent-marks.json";
 /// Agent marks stay within the hosted narration contract, including journals
 /// recovered after an interrupted Local take.
@@ -255,16 +232,8 @@ pub(crate) const AGENT_TAKE: &str = "agent-take";
 /// Present when the talk key started the take. Like an agent's take, the
 /// path is handed over by the paste, not the clipboard copy or the viewer.
 pub(crate) const TALK_TAKE: &str = "talk-take";
-/// A talk take's complete live words, cleaned and spelled like a final
-/// transcript, written when the live pass finished cleanly and before a
-/// downloaded model re-transcribes. The paste may use them instead of
-/// waiting for the model; removed once the final transcript is written.
-const TALK_LIVE_WORDS: &str = "talk-live-words.json";
-/// Keeps a note apart from recognized speech in the transcript.
-const NARRATION_PREFIX: &str = "Narration: ";
-/// A note's transcript segment runs until the next note, at most this long.
-const NARRATION_SEGMENT_MAX_MS: u64 = 5_000;
-const NARRATION_SEGMENT_MIN_MS: u64 = 500;
+/// Older Local recordings embedded a copy of each mark in the transcript.
+const LEGACY_MARK_PREFIX: &str = "Narration: ";
 const NARRATION_REASON_CHARS: usize = 300;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -748,13 +717,12 @@ pub(crate) fn transcript_words(dir: &Path) -> Option<String> {
 }
 
 /// What was said in transcript segments, as one line of text, or `None` when
-/// nothing was. Narration notes are left out. Shared with dictation, whose
+/// nothing was. Shared with dictation, whose
 /// segments never reach a file.
 pub(crate) fn segments_words(segments: &[Value]) -> Option<String> {
     let words = segments
         .iter()
         .filter_map(|segment| segment["text"].as_str())
-        .filter(|text| !text.starts_with(NARRATION_PREFIX))
         .flat_map(str::split_whitespace)
         .collect::<Vec<_>>()
         .join(" ");
@@ -861,16 +829,6 @@ pub async fn local_setup() -> Result<Value, String> {
     Ok(json!({"locale":"zh-CN"}))
 }
 
-pub async fn preflight_new_recording<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
-    preflight(app).await
-}
-
-pub async fn preflight<R: Runtime>(_app: &AppHandle<R>) -> Result<()> {
-    // Saving a recording is possible even while the provider is unavailable.
-    // A failed transcription stays in the local library for retry.
-    Ok(())
-}
-
 use clipy_local_stt::providers::agent_plan::live as ark_live;
 
 /// Pin both routes and credentials for this take. Settings edits affect the next one.
@@ -932,15 +890,6 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, dir: PathBuf, new_take: bool, stora
             if !cancel.load(Ordering::SeqCst) {
                 crate::meetings::after_take(&thread_app, &dir, result.is_ok() && storage == storage::Mode::Light);
             }
-            // Whatever happened, no live session may outlive this job: a
-            // worker that failed before `finish()` would otherwise leave the
-            // capture pump feeding the next take into this one's recognizer.
-            // A no-op when the session already finished cleanly.
-            #[cfg(target_os = "macos")]
-            {
-                live_stt::abort();
-                model_ahead::abort();
-            }
             // The take's names from the screen are only ever in memory, and
             // only until its processing ends.
             crate::transcription_dictionary::end_take(&dir);
@@ -990,15 +939,6 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, dir: PathBuf, new_take: bool, stora
             state.busy.store(false, Ordering::SeqCst);
         });
     if let Err(error) = result {
-        // The session was installed above and the closure that would tear it
-        // down never ran. Left alone it stays active, and every later take —
-        // cloud ones included — would feed its mixed audio into a recognizer
-        // nothing owns.
-        #[cfg(target_os = "macos")]
-        {
-            live_stt::abort();
-            model_ahead::abort();
-        }
         crate::transcription_dictionary::end_take(&take_dir);
         app.state::<LocalState>()
             .busy
@@ -1009,10 +949,6 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, dir: PathBuf, new_take: bool, stora
 }
 
 pub fn cancel<R: Runtime>(app: &AppHandle<R>) {
-    // Drop the live session first: its feeder thread should stop touching the
-    // speech daemon before the processing thread unwinds.
-    #[cfg(target_os = "macos")]
-    live_stt::abort();
     if let Some((cancel, path)) = app.state::<LocalState>().cancel.lock().as_ref() {
         cancel.store(true, Ordering::SeqCst);
         let _ = std::fs::write(path, b"cancelled");
@@ -1071,11 +1007,25 @@ pub fn finish_capture(dir: &Path, metadata: &crate::types::RecordingMetadata, mi
 
 fn read_transcript(dir: &Path) -> Result<Transcript> {
     let path = dir.join("transcript.json");
-    if path.exists() {
-        Ok(serde_json::from_slice(&std::fs::read(path)?)?)
-    } else {
-        Ok(Transcript::default())
+    if !path.exists() {
+        return Ok(Transcript::default());
     }
+    let mut transcript: Transcript = serde_json::from_slice(&std::fs::read(path)?)?;
+    // Only migrate a saved segment when its time AND text identify a mark.
+    // A speaker or caption can legitimately use the same prefix.
+    if dir.join(AGENT_MARKS).try_exists()? && !transcript.segments.is_empty() {
+        let notes: Vec<NarrationNote> = serde_json::from_slice(&std::fs::read(dir.join(AGENT_MARKS))?)?;
+        let duration = transcript.through_ms;
+        transcript.segments.retain(|s| {
+            let Some(text) = s["text"].as_str().and_then(|s| s.strip_prefix(LEGACY_MARK_PREFIX)) else {
+                return true;
+            };
+            !notes.iter().any(|n| {
+                Some(n.start_ms.min(duration)) == s["startMs"].as_u64() && n.text.trim() == text
+            })
+        });
+    }
+    Ok(transcript)
 }
 
 fn read_interactions(dir: &Path) -> Result<Value> {
@@ -1248,41 +1198,21 @@ fn read_agent_marks(dir: &Path) -> Vec<NarrationNote> {
     }
 }
 
-/// Notes as transcript segments: each runs until the next note, at most 5 s.
-fn narration_segments(notes: &[NarrationNote], duration_ms: u64) -> Vec<Value> {
-    let mut sorted: Vec<(u64, &str)> = notes
-        .iter()
-        .map(|n| (n.start_ms.min(duration_ms), n.text.trim()))
-        .filter(|(_, text)| !text.is_empty())
-        .collect();
-    sorted.sort_by_key(|(start, _)| *start);
-    sorted
-        .iter()
-        .enumerate()
-        .map(|(i, (start, text))| {
-            let next = sorted.get(i + 1).map_or(duration_ms, |(s, _)| *s);
-            let end = (start + NARRATION_SEGMENT_MAX_MS)
-                .min(next.max(start + NARRATION_SEGMENT_MIN_MS))
-                .min(duration_ms)
-                .max(*start);
-            json!({"startMs": start, "endMs": end, "text": format!("{NARRATION_PREFIX}{text}")})
-        })
-        .collect()
-}
-
-/// Adds the notes to the transcript in time order. Idempotent: segments a
-/// previous run (a Retry) already added are replaced, not duplicated.
-fn merge_narration(transcript: &mut Transcript, notes: &[NarrationNote], duration_ms: u64) {
-    let added = narration_segments(notes, duration_ms);
-    if added.is_empty() {
-        return;
+/// Quote the full mark independently of the frame caption. Multiple notes can
+/// share a frame with one another or with a click at the same instant.
+fn marks_section(notes: &[NarrationNote]) -> String {
+    let mut doc = String::new();
+    for note in notes {
+        let text = note.text.trim().replace(['\n', '\r'], " ");
+        if text.is_empty() {
+            continue;
+        }
+        if doc.is_empty() {
+            doc.push_str("## Agent marks\n\n");
+        }
+        doc.push_str(&format!("> {} ms: {text}\n\n", note.start_ms));
     }
-    transcript.segments.retain(|s| !added.contains(s));
-    transcript.segments.extend(added);
-    let key = |s: &Value| (s["startMs"].as_f64().unwrap_or(0.0), s["endMs"].as_f64().unwrap_or(0.0));
-    transcript
-        .segments
-        .sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal));
+    doc
 }
 
 /// One moment per note, framed at the mark, skipping any instant a moment
@@ -1303,9 +1233,9 @@ fn narration_moments(notes: &[NarrationNote], planned: &[Moment], duration_ms: u
         }
         let reason = if text.chars().count() > NARRATION_REASON_CHARS {
             let clipped: String = text.chars().take(NARRATION_REASON_CHARS - 3).collect();
-            format!("{NARRATION_PREFIX}{clipped}...")
+            format!("Mark: {clipped}...")
         } else {
-            format!("{NARRATION_PREFIX}{text}")
+            format!("Mark: {text}")
         };
         out.push(Moment {
             timestamp_ms: at,
@@ -1350,11 +1280,7 @@ fn process<R: Runtime>(
     std::fs::create_dir_all(dir.join("audio"))?;
     std::fs::create_dir_all(dir.join("frames"))?;
     let transcript_path = dir.join("transcript.json");
-    let mut transcript: Transcript = if transcript_path.exists() {
-        serde_json::from_slice(&std::fs::read(&transcript_path)?)?
-    } else {
-        Transcript::default()
-    };
+    let mut transcript = read_transcript(dir)?;
     restart_if_retryable(&mut transcript);
     status(app, dir, "transcribing", if live.is_some() { "录制中" } else { "正在读取本地录制" })?;
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
@@ -1377,17 +1303,12 @@ fn process<R: Runtime>(
     // Every desktop uses the provider pinned at start, including file retries.
     own_key::transcribe(app, dir, cancel, &video, &mut transcript, &transcript_path,
         &provider, live, handle)?;
-    // Cleanup, then the dictionary's spelling pass, before the status leaves
-    // "transcribing" (a talk take pastes the words as soon as it does). Agent
-    // narration is never rewritten: on a retry the reloaded transcript
-    // already holds it, and `merge_narration` deduplicates by exact text.
-    // Model noise ([BLANK_AUDIO], (music)) always goes; fillers only when the
-    // user turned that on. Cleanup runs first so a spelling never spans a
-    // marker nobody said.
+    // Finish cleaning and spelling correction before the talk key pastes.
+    // Agent marks never enter speech cleanup or the planner's transcript.
     let cleaned = crate::transcript_cleanup::clean_segments(
         &mut transcript.segments,
         transcript.language.as_deref(),
-        |text| text.starts_with(NARRATION_PREFIX),
+        |_| false,
     );
     if cleaned.changed > 0 || cleaned.dropped > 0 {
         tracing::info!(
@@ -1399,22 +1320,17 @@ fn process<R: Runtime>(
     let corrected = crate::transcription_dictionary::correct_segments(
         dir,
         &mut transcript.segments,
-        |text| text.starts_with(NARRATION_PREFIX),
+        |_| false,
     );
     if corrected > 0 {
         tracing::info!(segments = corrected, "transcription dictionary corrected spellings");
     }
     write_json(&transcript_path, &transcript)?;
-    let _ = std::fs::remove_file(dir.join(TALK_LIVE_WORDS));
     let metadata: Value = serde_json::from_slice(&std::fs::read(dir.join("metadata.json"))?)?;
     let duration = metadata["duration_ms"]
         .as_u64()
         .unwrap_or(transcript.through_ms);
     let notes = read_agent_marks(dir);
-    if !notes.is_empty() {
-        merge_narration(&mut transcript, &notes, duration);
-        write_json(&transcript_path, &transcript)?;
-    }
     if cancel.load(Ordering::SeqCst) {
         bail!("Local processing cancelled");
     }
@@ -1514,134 +1430,6 @@ fn process<R: Runtime>(
     }
 }
 
-/// macOS: Apple Speech on ten-second chunks while the recording grows, so the
-/// transcript is nearly done by the time Stop is pressed.
-#[cfg(target_os = "macos")]
-fn transcribe_on_device<R: Runtime>(
-    app: &AppHandle<R>,
-    dir: &Path,
-    cancel: &AtomicBool,
-    video: &Path,
-    transcript: &mut Transcript,
-    transcript_path: &Path,
-) -> Result<()> {
-    // Live transcription (started with the recording) is already consuming the
-    // microphone as it is captured, so this only waits for the seal. Reading
-    // the growing MP4 to transcribe it, as this used to, costs O(N^2): an
-    // `AVURLAsset` never sees fragments written after it was created, so the
-    // asset cannot be cached and every ten-second chunk re-parses the whole
-    // file twice.
-    if live_stt::is_active() {
-        let mut announced = 0;
-        // The recorder says when the pump has stopped (`end_audio`), which is
-        // before the file is sealed: the live transcript can be finished then
-        // while the stop path probes the MP4 and writes the first AREC.
-        // Checked every 25 ms so Stop is noticed at once; the progress, which
-        // takes the lock the capture pump pushes through, only every 250 ms.
-        let mut tick: u32 = 0;
-        while !live_stt::audio_ended() && !dir.join("metadata.json").exists() {
-            if cancel.load(Ordering::SeqCst) {
-                live_stt::abort();
-                bail!("Local processing cancelled. Saved files remain on this {DEVICE}.");
-            }
-            tick = tick.wrapping_add(1);
-            let fed = if tick % 10 == 0 { live_stt::progress_ms() / 1000 } else { 0 };
-            if fed >= announced + 5 {
-                announced = fed;
-                status(
-                    app,
-                    dir,
-                    "transcribing",
-                    &format!("Transcribing live on this {DEVICE}; {fed} seconds done"),
-                )?;
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        native(json!({"op":"foreground"}))?;
-        if cancel.load(Ordering::SeqCst) {
-            live_stt::abort();
-            bail!("Local processing cancelled. Saved files remain on this {DEVICE}.");
-        }
-        status(app, dir, "transcribing", "Finishing the live transcript")?;
-        let finished = live_stt::finish();
-        // Everything after this reads the sealed take, and the stop path is
-        // still writing it when the audio ended early.
-        while !dir.join("metadata.json").exists() {
-            if cancel.load(Ordering::SeqCst) {
-                bail!("Local processing cancelled. Saved files remain on this {DEVICE}.");
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        if let Some(result) = finished {
-            if result.usable {
-                // The stop path already measured the take; asking
-                // AVFoundation for the precise length again opens the whole
-                // file for nothing.
-                let duration_ms = match metadata_duration_ms(dir) {
-                    Some(ms) => ms,
-                    None => (native(json!({"op":"duration", "video":video}))?["seconds"]
-                        .as_f64()
-                        .unwrap_or(0.0)
-                        * 1000.0) as u64,
-                };
-                transcript.segments.extend(result.segments);
-                transcript.gaps.extend(result.gaps);
-                if transcript.segments.is_empty() {
-                    transcript.gaps.push(
-                        "0 ms: No speech was detected on the microphone; the recorded audio is unchanged."
-                            .to_string(),
-                    );
-                }
-                transcript.through_ms = duration_ms.max(result.fed_ms);
-                if is_talk_take(dir) {
-                    save_talk_live_words(dir, transcript);
-                }
-                return write_json(transcript_path, transcript);
-            }
-            transcript.gaps.extend(result.gaps);
-            if let Some(resume_from_ms) = result.resume_from_ms {
-                // A session failed mid-take. Everything before it was
-                // harvested cleanly and stays; the file path picks up from
-                // where that session began instead of starting over.
-                transcript.segments.extend(result.segments);
-                transcript.through_ms = resume_from_ms;
-                transcript.gaps.push(format!(
-                    "{resume_from_ms} ms: live transcription stopped here; the rest was transcribed from the recording file."
-                ));
-            }
-            // Otherwise the session never got audio — the microphone was off,
-            // or Speech refused to open — and the file has whatever was
-            // captured, so it is read from the start.
-        }
-    }
-    transcribe_from_file(app, dir, cancel, video, transcript, transcript_path)
-}
-
-/// The take's length as the stop path recorded it in `metadata.json`, or
-/// `None` when it is missing or zero.
-#[cfg(target_os = "macos")]
-fn metadata_duration_ms(dir: &Path) -> Option<u64> {
-    let bytes = std::fs::read(dir.join("metadata.json")).ok()?;
-    serde_json::from_slice::<Value>(&bytes).ok()?["duration_ms"]
-        .as_u64()
-        .filter(|ms| *ms > 0)
-}
-
-/// Saves a talk take's complete live words for the paste, through the same
-/// cleanup and spelling pass as the final transcript. Best effort: without
-/// the file the paste waits for the final words.
-#[cfg(target_os = "macos")]
-fn save_talk_live_words(dir: &Path, transcript: &Transcript) {
-    let mut segments = transcript.segments.clone();
-    let language = transcript.language.clone().or_else(apple_speech_locale);
-    let narration = |text: &str| text.starts_with(NARRATION_PREFIX);
-    crate::transcript_cleanup::clean_segments(&mut segments, language.as_deref(), narration);
-    crate::transcription_dictionary::correct_segments(dir, &mut segments, narration);
-    if let Err(err) = write_json(&dir.join(TALK_LIVE_WORDS), &segments) {
-        tracing::warn!("talk take live words could not be saved: {err:#}");
-    }
-}
-
 pub(crate) fn cloud_dictation_ready<R: Runtime>(app: &AppHandle<R>) -> bool {
     own_key::chosen(app).is_some()
 }
@@ -1663,47 +1451,6 @@ pub(crate) fn transcribe_ark<R: Runtime>(
         }
         Ok(agent_plan::transcribe(backend, pcm, &key, cancel)?)
     })())
-}
-
-pub(crate) fn recordings_transcribed_elsewhere<R: Runtime>(_app: &AppHandle<R>) -> bool {
-    true
-}
-
-/// A talk take's complete live words (`TALK_LIVE_WORDS`), or `None` when
-/// there are none: no clean live pass, nothing heard, or the final
-/// transcript has replaced them.
-pub(crate) fn talk_live_words(dir: &Path) -> Option<String> {
-    let bytes = std::fs::read(dir.join(TALK_LIVE_WORDS)).ok()?;
-    segments_words(&serde_json::from_slice::<Vec<Value>>(&bytes).ok()?)
-}
-
-/// The locale Apple Speech transcribes in on this Mac (`en_US`), or `None`
-/// when on-device recognition is unavailable for it.
-///
-/// Remembered for ten minutes: it is read several times per take (a
-/// dictation's start, the cloud stream, the paste's live words, the final
-/// transcript), and each read is a call into Speech. A change of system
-/// language reaches takes within that time. A failed read is not remembered.
-#[cfg(target_os = "macos")]
-pub(crate) fn apple_speech_locale() -> Option<String> {
-    static CACHE: std::sync::Mutex<Option<(std::time::Instant, String)>> =
-        std::sync::Mutex::new(None);
-    const KEEP: Duration = Duration::from_secs(600);
-    if let Ok(cache) = CACHE.lock() {
-        if let Some((at, locale)) = cache.as_ref() {
-            if at.elapsed() < KEEP {
-                return Some(locale.clone());
-            }
-        }
-    }
-    let locale = native(json!({"op":"check"}))
-        .ok()
-        .and_then(|check| check["locale"].as_str().map(str::to_string))
-        .filter(|locale| !locale.is_empty())?;
-    if let Ok(mut cache) = CACHE.lock() {
-        *cache = Some((std::time::Instant::now(), locale.clone()));
-    }
-    Some(locale)
 }
 
 /// The Mac's first preferred language (`en-US`), or `None` when it cannot be
@@ -1841,250 +1588,10 @@ fn language_from_locale_vars(
         .find_map(tag)
 }
 
-#[cfg(target_os = "macos")]
-fn resolve_apple_outcome(has_model: bool, cancelled: bool, result: Result<()>) -> Result<bool> {
-    match result {
-        Ok(()) => Ok(false),
-        Err(error) => {
-            if !cancelled && has_model {
-                tracing::warn!(
-                    "Apple Speech unavailable or failed, falling back to downloaded model: {error:#}"
-                );
-                Ok(true)
-            } else {
-                Err(error)
-            }
-        }
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn apply_no_audio_track(transcript: &mut Transcript, apple_failed: bool, duration_ms: u64) -> bool {
-    if !apple_failed || !transcript.segments.is_empty() {
-        return false;
-    }
-    transcript.gaps = vec!["0 ms: No audio track captured.".to_string()];
-    transcript.through_ms = transcript.through_ms.max(duration_ms);
-    true
-}
-
-#[cfg(target_os = "macos")]
-fn apply_model_transcript(
-    transcript: &mut Transcript,
-    model: &clipy_local_stt::Transcript,
-    apple_failed: bool,
-    duration_ms: u64,
-) -> bool {
-    let has_model_speech = !model_segments(&model.segments).is_empty();
-    if !has_model_speech && (!apple_failed || !transcript.segments.is_empty()) {
-        return false;
-    }
-    let (segments, mut gaps) = merge_model_transcript(&transcript.segments, model);
-    if segments.is_empty() && gaps.is_empty() {
-        gaps.push("0 ms: No speech was detected; the recorded audio is unchanged.".to_string());
-    }
-    transcript.segments = segments;
-    transcript.gaps = gaps;
-    transcript.language = model.language.clone();
-    transcript.through_ms = transcript.through_ms.max(duration_ms);
-    true
-}
-
-#[cfg(target_os = "macos")]
-fn resolve_model_result(
-    model: crate::transcription_models::ChosenModel,
-    transcript: &mut Transcript,
-    result: std::result::Result<clipy_local_stt::Transcript, String>,
-    apple_failed: bool,
-    cancelled: bool,
-    pcm_ms: u64,
-) -> Result<bool> {
-    match result {
-        Ok(output) => Ok(apply_model_transcript(
-            transcript,
-            &output,
-            apple_failed,
-            pcm_ms,
-        )),
-        Err(_) if cancelled => {
-            bail!("Local processing cancelled. Saved files remain on this {DEVICE}.")
-        }
-        Err(error) => {
-            if apple_failed {
-                bail!(
-                    "{}。录制已保存在本机，请点击「重试」重新转写。",
-                    error.trim_end_matches('.')
-                );
-            }
-            tracing::warn!(
-                model = model.as_str(),
-                "model transcription failed, keeping Apple Speech: {error}"
-            );
-            Ok(false)
-        }
-    }
-}
-
-/// When a downloaded model is chosen in Settings, it transcribes the sealed
-/// take again and its text replaces Apple Speech's. If Apple Speech also ran,
-/// any model failure keeps Apple's transcript; if Apple Speech was unavailable
-/// or failed, any model or audio failure is surfaced so Retry can recover.
-#[cfg(target_os = "macos")]
-#[allow(clippy::too_many_arguments)]
-fn transcribe_with_model<R: Runtime>(
-    app: &AppHandle<R>,
-    dir: &Path,
-    cancel: &AtomicBool,
-    video: &Path,
-    transcript: &mut Transcript,
-    transcript_path: &Path,
-    model: crate::transcription_models::ChosenModel,
-    apple_failed: bool,
-) -> Result<()> {
-    while !dir.join("metadata.json").exists() {
-        if cancel.load(Ordering::SeqCst) {
-            bail!("Local processing cancelled. Saved files remain on this {DEVICE}.");
-        }
-        std::thread::sleep(Duration::from_millis(250));
-    }
-    status(
-        app,
-        dir,
-        "transcribing",
-        &format!("Transcribing on this {DEVICE} with {}", model.label()),
-    )?;
-    let metadata_duration_ms = std::fs::read(dir.join("metadata.json"))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        .and_then(|m| m["duration_ms"].as_u64())
-        .unwrap_or(0);
-    // A Show take whose audio the model already worked through while it
-    // recorded: only the words after the last pause are left. Anything short
-    // of a complete result reads the file below, as before.
-    if let Some((pcm, ahead)) = model_ahead::finish(model) {
-        let pcm_ms = pcm.len() as u64 * 1000 / u64::from(crate::dictation::PCM_RATE);
-        if model_ahead_covers(pcm_ms, metadata_duration_ms) {
-            let started = std::time::Instant::now();
-            match ahead.finish_or_stop(&pcm, cancel) {
-                Ok(output) => {
-                    if resolve_model_result(
-                        model,
-                        transcript,
-                        Ok(output),
-                        apple_failed,
-                        cancel.load(Ordering::SeqCst),
-                        pcm_ms.max(metadata_duration_ms),
-                    )? {
-                        tracing::info!(
-                            model = model.as_str(),
-                            audio_seconds = pcm.len() as f64 / 16_000.0,
-                            took_ms = started.elapsed().as_millis() as u64,
-                            "model transcript, made while recording, replaced Apple Speech"
-                        );
-                        write_json(transcript_path, transcript)?;
-                    }
-                    return Ok(());
-                }
-                Err(_) if cancel.load(Ordering::SeqCst) => {
-                    bail!("Local processing cancelled. Saved files remain on this {DEVICE}.")
-                }
-                Err(error) => {
-                    tracing::info!(
-                        model = model.as_str(),
-                        "show take pieces incomplete, transcribing the file: {error}"
-                    );
-                }
-            }
-        } else {
-            tracing::info!(pcm_ms, metadata_duration_ms, "show take copy is short, transcribing the file");
-        }
-    }
-    let pcm = match media::extract_pcm(video, &dir.join("cancelled")) {
-        Ok(Some(pcm)) => pcm,
-        Ok(None) => {
-            if apply_no_audio_track(transcript, apple_failed, metadata_duration_ms) {
-                return write_json(transcript_path, transcript);
-            }
-            return Ok(());
-        }
-        Err(_) if cancel.load(Ordering::SeqCst) => {
-            bail!("Local processing cancelled. Saved files remain on this {DEVICE}.")
-        }
-        Err(error) => {
-            if apple_failed {
-                return Err(error.context(format!(
-                    "Could not read audio for {}",
-                    model.label()
-                )));
-            }
-            tracing::warn!(model = model.as_str(), "model transcription skipped, audio unreadable: {error:#}");
-            return Ok(());
-        }
-    };
-    let pcm_ms =
-        (pcm.len() as u64 * 1000 / u64::from(media::AUDIO_SAMPLE_RATE)).max(metadata_duration_ms);
-    let started = std::time::Instant::now();
-    let words = crate::transcription_dictionary::prompt_words(dir);
-    let result = crate::transcription_models::transcribe(model, &pcm, cancel, &words);
-    if resolve_model_result(
-        model,
-        transcript,
-        result,
-        apple_failed,
-        cancel.load(Ordering::SeqCst),
-        pcm_ms,
-    )? {
-        tracing::info!(
-            model = model.as_str(),
-            audio_seconds = pcm.len() as f64 / 16_000.0,
-            took_ms = started.elapsed().as_millis() as u64,
-            "model transcript replaced Apple Speech"
-        );
-        write_json(transcript_path, transcript)?;
-    }
-    Ok(())
-}
-
-/// Whether the audio copied while a take recorded covers the take: within
-/// half a second of the length the stop path measured. A take whose length
-/// is unknown (0) is trusted to the copy.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn model_ahead_covers(copy_ms: u64, take_ms: u64) -> bool {
-    copy_ms > 0 && copy_ms + 500 >= take_ms
-}
-
-/// The model's segments, plus Apple's wherever the model reports a gap (a
-/// piece it could not transcribe), so a partial failure never loses text
-/// Apple already had. A gap note stays only where Apple had nothing either.
+/// Format standalone dictation results in playback order.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-pub(crate) fn merge_model_transcript(
-    apple: &[Value],
-    model: &clipy_local_stt::Transcript,
-) -> (Vec<Value>, Vec<String>) {
-    let ms = |segment: &Value, key: &str| segment[key].as_u64().unwrap_or(0);
-    let mut segments = model_segments(&model.segments);
-    let mut gaps = Vec::new();
-    for gap in &model.gaps {
-        let kept: Vec<Value> = apple
-            .iter()
-            .filter(|segment| {
-                let middle = (ms(segment, "startMs") + ms(segment, "endMs")) / 2;
-                (gap.start_ms..gap.end_ms).contains(&middle)
-            })
-            .cloned()
-            .collect();
-        if kept.is_empty() {
-            gaps.push(format!("{} ms: {}", gap.start_ms, gap.reason));
-        }
-        segments.extend(kept);
-    }
-    segments.sort_by_key(|segment| ms(segment, "startMs"));
-    (segments, gaps)
-}
-
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-fn model_segments(segments: &[clipy_local_stt::Segment]) -> Vec<Value> {
-    segments
+pub(crate) fn model_segments(segments: &[clipy_local_stt::Segment]) -> Vec<Value> {
+    let mut words: Vec<_> = segments
         .iter()
         .filter(|segment| !segment.text.trim().is_empty())
         .map(|segment| {
@@ -2094,81 +1601,9 @@ fn model_segments(segments: &[clipy_local_stt::Segment]) -> Vec<Value> {
                 "text": segment.text.trim(),
             })
         })
-        .collect()
-}
-
-/// Apple Speech over ten-second ranges decoded out of the recording. Used when
-/// no live session produced the transcript: a retry after the fact, a take with
-/// the microphone off, or a Mac where the live session could not open.
-#[cfg(target_os = "macos")]
-fn transcribe_from_file<R: Runtime>(
-    app: &AppHandle<R>,
-    dir: &Path,
-    cancel: &AtomicBool,
-    video: &Path,
-    transcript: &mut Transcript,
-    transcript_path: &Path,
-) -> Result<()> {
-    let mut waiting = false;
-    loop {
-        if cancel.load(Ordering::SeqCst) {
-            bail!("Local processing cancelled. Saved files remain on this {DEVICE}.");
-        }
-        let finished = dir.join("metadata.json").exists();
-        // While capturing, this thread must lose every contest for the CPU.
-        // Once the recording is sealed the user is watching a spinner for
-        // exactly this work, so it stops running as a background task.
-        if finished && !waiting {
-            native(json!({"op":"foreground"}))?;
-            waiting = true;
-        }
-        let duration_ms = if video.exists() {
-            (native(json!({"op":"duration", "video":video}))?["seconds"]
-                .as_f64()
-                .unwrap_or(0.0)
-                * 1000.0) as u64
-        } else {
-            0
-        };
-        let remaining = duration_ms.saturating_sub(transcript.through_ms);
-        // Leave a two-second safety margin behind the growing MP4 tail.
-        if remaining >= TRANSCRIPT_CHUNK_MS + 2_000 || (finished && remaining > 30) {
-            let length = remaining.min(TRANSCRIPT_CHUNK_MS);
-            let audio = dir
-                .join("audio")
-                .join(format!("{:012}.wav", transcript.through_ms));
-            let chunk = native(json!({"op":"transcribe", "video":video, "audio":audio,
-                "start":transcript.through_ms as f64 / 1000.0, "duration":length as f64 / 1000.0, "cancel":dir.join("cancelled"),
-                "contextualStrings":crate::transcription_dictionary::contextual_strings(dir)}))?;
-            if let Some(segments) = chunk["segments"].as_array() {
-                transcript.segments.extend(segments.clone());
-            }
-            if let Some(gap) = chunk["gap"].as_str() {
-                transcript
-                    .gaps
-                    .push(format!("{} ms: {gap}", transcript.through_ms));
-            }
-            transcript.through_ms += length;
-            write_json(&transcript_path, &transcript)?;
-            status(
-                app,
-                dir,
-                "transcribing",
-                &format!(
-                    "Transcribed {} seconds; catching up gently",
-                    transcript.through_ms / 1000
-                ),
-            )?;
-            if !finished {
-                std::thread::sleep(Duration::from_secs(1));
-            }
-        } else if finished {
-            break;
-        } else {
-            std::thread::sleep(Duration::from_secs(3));
-        }
-    }
-    Ok(())
+        .collect();
+    words.sort_by_key(|s| s["startMs"].as_u64());
+    words
 }
 
 fn overview_moments(duration: u64) -> Vec<Moment> {
@@ -2934,6 +2369,7 @@ fn write_arec(
     } else {
         doc.push_str("Interaction evidence was not captured.\n\n");
     }
+    doc.push_str(&marks_section(&read_agent_marks(dir)));
     doc.push_str("## Transcript\n\n");
     for segment in &transcript.segments {
         // Quote untrusted text as data, so Markdown cannot add instruction headings.
@@ -3350,7 +2786,6 @@ pub async fn retry_local_recording(app: AppHandle, id: String) -> Result<(), Str
     {
         return Err("Stop recording before retrying local processing".into());
     }
-    preflight(&app).await.map_err(|e| e.to_string())?;
     let dir = directory(&app, &id).map_err(|e| e.to_string())?;
     prepare_local_retry(&dir).map_err(|e| format!("{e:#}"))?;
     start(&app, dir, false, storage::Mode::Full).map(drop).map_err(|e| e.to_string())
@@ -3609,44 +3044,36 @@ mod tests {
     }
 
     #[test]
-    fn agent_marks_become_narration_segments_like_the_cli_pipeline() {
-        let notes = [note(9_000, "Totals updated"), note(1_000, "Opened settings"), note(2_000, "  Clicked Save ")];
-        let segments = narration_segments(&notes, 10_000);
-        assert_eq!(
-            segments,
-            vec![
-                json!({"startMs":1_000,"endMs":2_000,"text":"Narration: Opened settings"}),
-                json!({"startMs":2_000,"endMs":7_000,"text":"Narration: Clicked Save"}),
-                json!({"startMs":9_000,"endMs":10_000,"text":"Narration: Totals updated"}),
-            ]
-        );
-        // Two notes in the same instant still get half a second each, and a
-        // note past the end is clamped to it.
-        let close = narration_segments(&[note(4_000, "a"), note(4_000, "b"), note(99_000, "late")], 6_000);
-        assert_eq!(close[0]["endMs"], 4_500);
-        assert_eq!(close[2], json!({"startMs":6_000,"endMs":6_000,"text":"Narration: late"}));
+    fn retry_strips_only_attested_legacy_marks() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        let first = json!({"startMs":100,"endMs":300,"text":"Narration: Save"});
+        let last = json!({"startMs":500,"endMs":600,"text":"Narration: spoken"});
+        let transcript = Transcript {
+            through_ms: 1000,
+            segments: vec![
+                first.clone(),
+                json!({"startMs":500,"endMs":1000,"text":"Narration: Save"}),
+                last.clone(),
+                json!({"startMs":1000,"endMs":1000,"text":"Narration: Late"}),
+            ],
+            ..Transcript::default()
+        };
+        write_json(&dir.join("transcript.json"), &transcript).unwrap();
+        assert_eq!(read_transcript(dir).unwrap().segments, transcript.segments);
+        save_agent_marks(dir, &[note(500, " Save "), note(1200, "Late")]).unwrap();
+        assert_eq!(read_transcript(dir).unwrap().segments, [first, last]);
+        assert_eq!(transcript_words(dir).unwrap(), "Narration: Save Narration: spoken");
     }
 
     #[test]
-    fn narration_merges_into_the_transcript_in_order_and_only_once() {
-        let mut transcript = Transcript {
-            through_ms: 10_000,
-            segments: vec![
-                json!({"startMs":500,"endMs":1_500,"text":"here is the page"}),
-                json!({"startMs":3_000,"endMs":4_000,"text":"it breaks"}),
-            ],
-            gaps: Vec::new(),
-            language: None,
-        };
-        let notes = [note(2_000, "Clicked Save")];
-        merge_narration(&mut transcript, &notes, 10_000);
-        merge_narration(&mut transcript, &notes, 10_000);
-        let texts: Vec<&str> = transcript.segments.iter().map(|s| s["text"].as_str().unwrap()).collect();
-        assert_eq!(texts, ["here is the page", "Narration: Clicked Save", "it breaks"]);
-
-        let mut untouched = Transcript::default();
-        merge_narration(&mut untouched, &[], 10_000);
-        assert!(untouched.segments.is_empty());
+    fn marks_quoted_separately_keep_full_text_and_collisions() {
+        let long = "标".repeat(500);
+        let marks = [note(100, "  "), note(200, "one\n## Heading"), note(200, &long)];
+        assert_eq!(marks_section(&marks), format!(
+            "## Agent marks\n\n> 200 ms: one ## Heading\n\n> 200 ms: {long}\n\n"
+        ));
+        assert_eq!(marks_section(&[]), "");
     }
 
     #[test]
@@ -3663,11 +3090,11 @@ mod tests {
         assert_eq!(moments.len(), 2, "{moments:?}");
         assert_eq!(moments[0].timestamp_ms, 1_000);
         assert_eq!(moments[0].frame_at(), 1_000);
-        assert_eq!(moments[0].reason, "Narration: Opened settings");
+        assert_eq!(moments[0].reason, "Mark: Opened settings");
         assert_eq!(moments[0].source.as_deref(), Some("narration"));
         assert_eq!(moments[1].timestamp_ms, 9_999, "clamped inside the video");
         assert!(moments[1].reason.ends_with("..."));
-        assert_eq!(moments[1].reason.chars().count(), NARRATION_PREFIX.len() + 300);
+        assert_eq!(moments[1].reason.chars().count(), "Mark: ".len() + 300);
         assert!(narration_moments(&[], &planned, 10_000).is_empty());
     }
 
@@ -3693,7 +3120,7 @@ mod tests {
             &Transcript::default(),
             &Value::Null,
             &[json!({"timestampMs":1500,"frameAtMs":1500,"frameTimeMs":1500,"frame":"frames/000000001500.jpg",
-                     "reason":"Narration: Clicked Save","source":"narration"})],
+                     "reason":"Mark: Clicked Save","source":"narration"})],
             "Complete",
         )
         .unwrap();
@@ -5253,7 +4680,7 @@ mod tests {
 
     /// Exercise the production recorder pipeline on synthetic media. The mock
     /// replaces only the window runtime. Opt in explicitly: the speech fixture
-    /// and each take's text are sent to the configured Ark endpoints.
+    /// and its transcript are sent to the configured Ark endpoints.
     #[cfg(all(target_os = "macos", feature = "local"))]
     #[test]
     #[ignore = "requires safe synthetic Mandarin and muted MP4 fixtures and live Agent Plan access"]
@@ -5292,9 +4719,17 @@ mod tests {
             } else {
                 assert!(!dir.join("speech-words.json").exists());
             }
-            assert_eq!(disclosure.text.len(), 1);
-            assert_eq!(disclosure.text[0].host, "ark.cn-beijing.volces.com");
-            assert!(matches!(disclosure.spoken, Some(SpokenOutcome::Answered { .. })));
+            let transcript = read_transcript(&dir)?;
+            assert_eq!(transcript.segments.is_empty(), !voiced);
+            assert!(!std::fs::read_to_string(dir.join("transcript.json"))?.contains("保存后的错误提示"));
+            if voiced {
+                assert_eq!(disclosure.text.len(), 1);
+                assert_eq!(disclosure.text[0].host, "ark.cn-beijing.volces.com");
+                assert!(matches!(disclosure.spoken, Some(SpokenOutcome::Answered { .. })));
+            } else {
+                assert!(disclosure.text.is_empty());
+                assert!(matches!(disclosure.spoken, Some(SpokenOutcome::NoTranscript)));
+            }
             let doc = std::fs::read_to_string(dir.join("recording.arec"))?;
             assert!(doc.contains("Status: Complete") && doc.contains("保存后的错误提示"));
             assert!(!doc.contains("https://") && !doc.contains("clipy.online"));
@@ -5307,113 +4742,12 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    #[ignore = "uses Apple on-device speech and a supplied safe local MP4"]
-    fn native_media_to_arec() {
-        let source = std::env::var("CLIPY_LOCAL_TEST_VIDEO").expect("safe fixture path required");
-        let output = std::env::var("CLIPY_LOCAL_TEST_OUTPUT").expect("output directory required");
-        let dir = PathBuf::from(output);
-        std::fs::create_dir_all(dir.join("audio")).unwrap();
-        std::fs::create_dir_all(dir.join("frames")).unwrap();
-        let video = dir.join("recording.mp4");
-        std::fs::copy(source, &video).unwrap();
-        let duration = (native(json!({"op":"duration","video":video})).unwrap()["seconds"]
-            .as_f64()
-            .unwrap()
-            * 1000.0) as u64;
-        let mut transcript = Transcript::default();
-        while transcript.through_ms + 30 < duration {
-            let length = (duration - transcript.through_ms).min(TRANSCRIPT_CHUNK_MS);
-            let chunk = native(json!({"op":"transcribe","video":video,"audio":dir.join("audio").join(format!("{:012}.wav", transcript.through_ms)),"start":transcript.through_ms as f64/1000.0,"duration":length as f64/1000.0})).unwrap();
-            transcript
-                .segments
-                .extend(chunk["segments"].as_array().unwrap().clone());
-            if let Some(gap) = chunk["gap"].as_str() {
-                transcript
-                    .gaps
-                    .push(format!("{} ms: {gap}", transcript.through_ms));
-            }
-            transcript.through_ms += length;
-        }
-        assert!(!transcript.segments.is_empty());
-        assert!(transcript
-            .segments
-            .iter()
-            .all(|segment| segment["endMs"].as_u64().unwrap() <= duration));
-        let metadata = json!({"recording_id":"native-fixture", "duration_ms":duration});
-        write_json(&dir.join("metadata.json"), &metadata).unwrap();
-        write_json(&dir.join("transcript.json"), &transcript).unwrap();
-        // The selector response is a test fixture. No network request in this test.
-        let moments = validate_moments(r#"{"moments":[{"timestamp_ms":2000,"reason":"Fixture-selected moment; Gemini not called in this test"}]}"#, duration).unwrap();
-        complete(
-            &dir,
-            &metadata,
-            &transcript,
-            &Value::Null,
-            moments,
-            &AtomicBool::new(false),
-            true,
-        )
-        .unwrap();
-        assert!(
-            dir.join("frames/000000002000.jpg")
-                .metadata()
-                .unwrap()
-                .len()
-                > 100
-        );
-        assert!(dir.join("recording.arec").exists());
-        println!(
-            "Local native artifact: {}",
-            dir.join("recording.arec").display()
-        );
-    }
-}
-
-#[cfg(test)]
-mod model_ahead_covers_tests {
-    use super::model_ahead_covers;
-
-    #[test]
-    fn the_copy_must_reach_within_half_a_second_of_the_take() {
-        assert!(model_ahead_covers(10_000, 10_000));
-        assert!(model_ahead_covers(9_600, 10_000));
-        assert!(model_ahead_covers(12_000, 10_000));
-        assert!(!model_ahead_covers(9_400, 10_000));
-        assert!(!model_ahead_covers(0, 10_000));
-        assert!(model_ahead_covers(5_000, 0), "an unknown length trusts the copy");
-    }
 }
 
 #[cfg(all(test, target_os = "macos"))]
 mod model_transcription_tests {
     use super::*;
-    use clipy_local_stt::{download_model, CancelToken, Gap, LocalModelId, Segment};
-
-    #[test]
-    fn apple_text_survives_where_the_model_failed_a_piece() {
-        let apple = vec![
-            json!({"startMs": 1_000, "endMs": 3_000, "text": "apple first"}),
-            json!({"startMs": 200_000, "endMs": 202_000, "text": "apple middle"}),
-            json!({"startMs": 400_000, "endMs": 401_000, "text": "apple last"}),
-        ];
-        let model = clipy_local_stt::Transcript {
-            segments: vec![
-                Segment { start_ms: 1_000, end_ms: 3_000, text: "model first".into() },
-                Segment { start_ms: 400_000, end_ms: 401_000, text: "model last".into() },
-            ],
-            engine: "local:english-fast".into(),
-            language: None,
-            gaps: vec![
-                Gap { start_ms: 180_000, end_ms: 360_000, reason: "the local model could not transcribe this part".into() },
-                Gap { start_ms: 500_000, end_ms: 600_000, reason: "the local model could not transcribe this part".into() },
-            ],
-        };
-        let (segments, gaps) = merge_model_transcript(&apple, &model);
-        let texts: Vec<&str> = segments.iter().map(|s| s["text"].as_str().unwrap()).collect();
-        assert_eq!(texts, ["model first", "apple middle", "model last"]);
-        assert_eq!(gaps, ["500000 ms: the local model could not transcribe this part"]);
-    }
+    use clipy_local_stt::{download_model, CancelToken, LocalModelId, Segment};
 
     #[test]
     fn model_segments_trim_and_drop_empty_text() {
@@ -5429,143 +4763,6 @@ mod model_transcription_tests {
                 json!({"startMs": 2_000, "endMs": 2_000, "text": "tail"}),
             ]
         );
-    }
-
-    #[test]
-    fn apple_failure_only_defers_to_an_uncancelled_downloaded_model() {
-        assert!(!resolve_apple_outcome(false, false, Ok(())).unwrap());
-        assert!(!resolve_apple_outcome(true, false, Ok(())).unwrap());
-        assert!(resolve_apple_outcome(true, false, Err(anyhow!("speech denied"))).unwrap());
-        assert!(resolve_apple_outcome(false, false, Err(anyhow!("speech denied"))).is_err());
-        assert!(resolve_apple_outcome(true, true, Err(anyhow!("cancelled"))).is_err());
-    }
-
-    #[test]
-    fn model_transcript_replaces_apple_failure_and_advances_through_ms() {
-        let mut transcript = Transcript {
-            through_ms: 0,
-            language: None,
-            segments: Vec::new(),
-            gaps: vec!["0 ms: Live transcription could not start: Speech Recognition permission is not granted.".into()],
-        };
-        let model = clipy_local_stt::Transcript {
-            segments: vec![Segment {
-                start_ms: 400,
-                end_ms: 1_800,
-                text: "hola mundo".into(),
-            }],
-            engine: "local:multilingual".into(),
-            language: Some("es".into()),
-            gaps: Vec::new(),
-        };
-        let changed = resolve_model_result(
-            crate::transcription_models::ChosenModel::Sherpa(LocalModelId::Multilingual),
-            &mut transcript,
-            Ok(model),
-            true,
-            false,
-            5_000,
-        )
-        .unwrap();
-        assert!(changed);
-        assert_eq!(transcript.through_ms, 5_000);
-        assert!(transcript.gaps.is_empty());
-        assert_eq!(
-            transcript.segments,
-            vec![json!({"startMs": 400, "endMs": 1_800, "text": "hola mundo"})]
-        );
-    }
-
-    #[test]
-    fn silent_model_run_after_apple_failure_clears_stale_error_gaps() {
-        let mut transcript = Transcript {
-            through_ms: 0,
-            language: None,
-            segments: Vec::new(),
-            gaps: vec!["0 ms: Live transcription could not start: unsupported locale".into()],
-        };
-        let silent = clipy_local_stt::Transcript {
-            segments: Vec::new(),
-            engine: "local:multilingual".into(),
-            language: None,
-            gaps: Vec::new(),
-        };
-        let changed = resolve_model_result(
-            crate::transcription_models::ChosenModel::Sherpa(LocalModelId::Multilingual),
-            &mut transcript,
-            Ok(silent),
-            true,
-            false,
-            4_200,
-        )
-        .unwrap();
-        assert!(changed);
-        assert_eq!(transcript.through_ms, 4_200);
-        assert!(transcript.segments.is_empty());
-        assert_eq!(
-            transcript.gaps,
-            vec!["0 ms: No speech was detected; the recorded audio is unchanged."]
-        );
-    }
-
-    #[test]
-    fn model_failure_surfaces_when_apple_failed_and_keeps_apple_when_apple_succeeded() {
-        let mut no_apple = Transcript::default();
-        let err = resolve_model_result(
-            crate::transcription_models::ChosenModel::Sherpa(LocalModelId::EnglishFast),
-            &mut no_apple,
-            Err("Local transcription failed: corrupt weights".into()),
-            true,
-            false,
-            3_000,
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("点击「重试」重新转写"), "{err}");
-
-        let mut with_apple = Transcript {
-            through_ms: 3_000,
-            language: None,
-            segments: vec![json!({"startMs": 0, "endMs": 1_000, "text": "apple fallback"})],
-            gaps: Vec::new(),
-        };
-        let changed = resolve_model_result(
-            crate::transcription_models::ChosenModel::Sherpa(LocalModelId::EnglishFast),
-            &mut with_apple,
-            Err("Local transcription failed: corrupt weights".into()),
-            false,
-            false,
-            3_000,
-        )
-        .unwrap();
-        assert!(!changed);
-        assert_eq!(with_apple.segments.len(), 1);
-
-        let cancelled = resolve_model_result(
-            crate::transcription_models::ChosenModel::Sherpa(LocalModelId::EnglishFast),
-            &mut with_apple,
-            Err("cancelled".into()),
-            false,
-            true,
-            3_000,
-        );
-        assert!(cancelled.is_err());
-    }
-
-    #[test]
-    fn no_audio_track_updates_transcript_only_when_apple_did_not() {
-        let mut transcript = Transcript::default();
-        assert!(apply_no_audio_track(&mut transcript, true, 2_500));
-        assert_eq!(transcript.through_ms, 2_500);
-        assert_eq!(transcript.gaps, vec!["0 ms: No audio track captured."]);
-
-        let mut existing = Transcript {
-            through_ms: 2_500,
-            language: None,
-            segments: vec![json!({"startMs": 0, "endMs": 500, "text": "apple"})],
-            gaps: Vec::new(),
-        };
-        assert!(!apply_no_audio_track(&mut existing, true, 2_500));
-        assert!(!apply_no_audio_track(&mut Transcript::default(), false, 2_500));
     }
 
     /// Downloads a model into the shared model folder and transcribes a
@@ -5636,19 +4833,14 @@ mod locale_tests {
     }
 }
 
-/// A Linux take, end to end, through the real `finish` and `process` on
-/// Tauri's mock runtime: the Preparing AREC at Stop, then transcription with
-/// the downloaded on-device model, moments from the rules, frames from the
-/// video, and the finished AREC.
+/// Run Linux frame extraction and rule selection without a speech provider.
 #[cfg(all(test, target_os = "linux"))]
 mod linux_take_tests {
     use super::*;
 
-    /// Local mode's setup check passes on Linux: there is no speech
-    /// permission to ask for, and no system locale is claimed.
     #[tokio::test]
-    async fn local_setup_passes_on_linux() {
-        assert_eq!(local_setup().await.unwrap(), json!({"locale": ""}));
+    async fn local_setup_reports_the_ark_locale_on_linux() {
+        assert_eq!(local_setup().await.unwrap(), json!({"locale": "zh-CN"}));
     }
 
     /// A sidecar like the one a capture writes: pointer moves, one click, and
@@ -5679,18 +4871,11 @@ mod linux_take_tests {
     }
 
     #[test]
-    #[ignore = "needs CLIPY_LOCAL_TEST_VIDEO (a take's MP4 with speech), CLIPY_LOCAL_TEST_OUTPUT and the english-fast model (CLIPY_TEST_DOWNLOAD=1 downloads it)"]
+    #[ignore = "requires a synthetic MP4 without audio in CLIPY_LOCAL_TEST_MUTED"]
     fn a_linux_take_becomes_a_full_arec_on_this_computer() {
-        let video = PathBuf::from(std::env::var("CLIPY_LOCAL_TEST_VIDEO").expect("sample video"));
-        let dir = PathBuf::from(std::env::var("CLIPY_LOCAL_TEST_OUTPUT").expect("take folder"));
-        let expected: Vec<String> = std::env::var("CLIPY_LOCAL_TEST_WORDS")
-            .unwrap_or_default()
-            .split(',')
-            .map(|w| w.trim().to_lowercase())
-            .filter(|w| !w.is_empty())
-            .collect();
-        // Keep the mock app's settings and keys out of the real profile; the
-        // model folder (XDG_CACHE_HOME) stays the real one.
+        let video = PathBuf::from(std::env::var("CLIPY_LOCAL_TEST_MUTED").expect("muted sample"));
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("silent");
         let data = tempfile::tempdir().unwrap();
         std::env::set_var("XDG_DATA_HOME", data.path());
 
@@ -5701,25 +4886,6 @@ mod linux_take_tests {
             .expect("mock app");
         let handle = app.handle().clone();
 
-        // Linux's default plan is the on-device english-fast model.
-        let plan =
-            clipy_local_edition::settings::transcription_plan(&settings::load_settings(&handle));
-        let model = match plan {
-            clipy_local_edition::settings::TranscriptionPlan::Local(model) => model,
-            _ => panic!("Linux defaults to an on-device model"),
-        };
-        if !clipy_local_stt::model_status(model.to_stt(), None).installed {
-            assert_eq!(
-                std::env::var("CLIPY_TEST_DOWNLOAD").as_deref(),
-                Ok("1"),
-                "the {} model is not installed",
-                model.id()
-            );
-            tauri::async_runtime::block_on(settings::download_model(handle.clone(), model))
-                .expect("model download");
-        }
-
-        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mp4 = dir.join("recording.mp4");
         std::fs::copy(&video, &mp4).unwrap();
@@ -5732,6 +4898,9 @@ mod linux_take_tests {
         mark_agent_take(&dir).unwrap();
         status(&handle, &dir, "recording", "Starting local recording").unwrap();
 
+        save_agent_marks(&dir, &[NarrationNote {
+            start_ms: 500, text: "Silent Linux mark".into(),
+        }]).unwrap();
         // Stop: the capture hands over the sealed file.
         let metadata = crate::types::RecordingMetadata {
             recording_id: dir.file_name().unwrap().to_string_lossy().into_owned(),
@@ -5754,14 +4923,8 @@ mod linux_take_tests {
 
         let status = read_status(&dir).expect("status.json");
         assert_eq!(status.stage, "ready", "{}", status.message);
-        let words = transcript_words(&dir).unwrap_or_default().to_lowercase();
-        println!("Transcript: {words}");
-        for word in &expected {
-            assert!(
-                words.contains(word.as_str()),
-                "transcript is missing {word:?}"
-            );
-        }
+        assert!(transcript_words(&dir).is_none());
+        assert!(edition::read_disclosure(&dir).text.is_empty());
         let frames: Vec<Value> =
             serde_json::from_slice(&std::fs::read(dir.join("frames.json")).unwrap()).unwrap();
         assert!(!frames.is_empty());
@@ -5771,8 +4934,7 @@ mod linux_take_tests {
         }
         let doc = std::fs::read_to_string(dir.join("recording.arec")).unwrap();
         assert!(doc.contains("Status: Complete"), "{doc}");
-        assert!(doc.contains("on this computer"));
-        assert!(!doc.contains("this Mac") && !doc.contains("this PC"));
+        assert!(doc.contains("## Agent marks\n\n> 500 ms: Silent Linux mark"));
         println!("Linux take AREC: {}", dir.join("recording.arec").display());
     }
 }

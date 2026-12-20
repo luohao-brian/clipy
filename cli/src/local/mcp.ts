@@ -126,7 +126,7 @@ const tools = [
   tool("record", "定时录制指定窗口或显示器。超过等待时间用 job_status 取回结果。", capture.extend({ seconds }),
     async a => waitFor(cli("record", "--for=" + a.seconds, ...sourceArgs(a)))),
   tool("recording_status", "查看录制状态、活动编号、音频、标记数和处理状态。", empty, async () => reply(await cli("session", "status"))),
-  tool("mark", "为本次启动的录制添加时间标记。", z.strictObject({ ...take, text }),
+  tool("mark", "为本次启动的录制添加本地标记并按时间截图。标记与语音转写分开保存。", z.strictObject({ ...take, text }),
     async a => reply(await cli("mark", "--recording-id=" + a.recordingId, "--", a.text))),
   tool("stop_recording", "停止指定录制并生成本地 AREC。若返回 jobId，调用 job_status，避免重复停止。", z.strictObject(take),
     async a => waitFor(cli("session", "stop", "--recording-id=" + a.recordingId))),

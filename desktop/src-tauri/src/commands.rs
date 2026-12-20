@@ -4644,9 +4644,6 @@ pub async fn start_recording(
         .map_err(StartRecordingError::message)?;
     let local = mode == Some(crate::types::RecordingMode::Local);
     let token = if local {
-        crate::local::preflight_new_recording(&app)
-            .await
-            .map_err(|e| StartRecordingError::message(e.to_string()))?;
         String::new()
     } else {
         // The local edition records Local takes only: nothing else has

@@ -24,7 +24,7 @@ import {
   validatorAvailable,
 } from "./local-test-helpers.mjs";
 
-const { momentInteractions, processRecording, narrationSegments, narrationMoments, dataBoundary, boundedSegments } = await import(resolve("dist/local/pipeline.js"));
+const { momentInteractions, processRecording, narrationMoments, dataBoundary, boundedSegments } = await import(resolve("dist/local/pipeline.js"));
 const { renderLocalArec } = await import(resolve("dist/local/arec.js"));
 
 let videos;
@@ -109,15 +109,14 @@ describe("processRecording end to end", () => {
 
     const arec = readText(dir, "recording.arec");
     assert.ok(arec.startsWith("<!-- arec\nspec_version: 1.4\nprofile: recording\n-->"));
-    for (const heading of ["## Metadata", "## Evidence boundaries", "## How to use this recording", "## Capture gaps", "## Key moments", "## Interactions", "## Transcript", "## Share it"]) {
+    for (const heading of ["## Metadata", "## Evidence boundaries", "## How to use this recording", "## Capture gaps", "## Key moments", "## Interactions", "## Transcript"]) {
       assert.ok(arec.includes(heading), heading);
     }
     assert.ok(arec.includes("- Status: Complete"));
     assert.ok(arec.includes("- Compiler: clipy 0.0.0-test --local"));
     assert.match(arec, /- Moment: \d+ ms; frame requested at \d+ ms; extracted frame: \d{2}:\d{2}:\d{2}\.\d{3} \(\d+ ms\)\./);
     assert.ok(arec.includes("> [00:00:02.400] (2400 to 4800 ms) I click this button and it breaks."));
-    assert.ok(arec.includes("Run: clipy upload recording.mp4"), "the share hint names clipy upload");
-    assert.ok(arec.includes("https://clipy.online"));
+    assert.doesNotMatch(arec, /## Share it|clipy upload|clipy\.online/);
     assert.ok(arec.includes("Nothing is sent to Clipy."));
     assert.ok(!arec.includes("—"), "no em dashes");
     const targets = linkTargets(arec);
@@ -157,7 +156,8 @@ describe("moment selection", () => {
     assert.equal(result.modelFallback, null);
     const arec = readText(dir, "recording.arec");
     assert.ok(arec.includes("Moment selection: rules on this machine"));
-    assert.ok(arec.includes("Spoken references were not selected: no model provider is configured. Run clipy local setup --model-provider"));
+    assert.equal(readJson(dir, "metadata.json").planner.model, null);
+    assert.doesNotMatch(arec, /clipy local setup --model-provider/);
     assert.ok(!keyMomentsJson(arec).some((m) => m.source === "deixis"));
   });
 
@@ -259,7 +259,7 @@ describe("moment selection", () => {
 });
 
 describe("narration (notes, marks, captions)", () => {
-  it("adds notes to the transcript and gives each its own moment and frame", async () => {
+  it("keeps notes in a separate local file and frames them without polluting speech", async () => {
     const dir = takeDir();
     const { transcribe } = fakeTranscribe();
     const result = await processRecording({
@@ -267,8 +267,10 @@ describe("narration (notes, marks, captions)", () => {
       narration: [{ startMs: 1_000, text: "Opened settings" }, { startMs: 3_500, text: "Save button stays grey", frameAtMs: 3_700 }],
     });
     const transcript = readJson(dir, "transcript.json");
-    assert.equal(transcript.engine, "fake-engine plus narration notes");
-    assert.ok(transcript.segments.some((s) => s.text === "Narration: Opened settings" && s.startMs === 1_000));
+    assert.equal(transcript.engine, "fake-engine");
+    assert.equal(transcript.segments.length, 2);
+    assert.ok(!JSON.stringify(transcript).includes("Opened settings"));
+    assert.equal(readJson(dir, "agent-marks.json")[0].text, "Opened settings");
     const moments = readJson(dir, "moments.json").filter((m) => m.source === "narration");
     assert.deepEqual(moments.map((m) => [m.timestamp_ms, m.frame_at_ms]), [[1_000, 1_000], [3_500, 3_700]]);
     assert.equal(result.frames, 2);
@@ -286,21 +288,46 @@ describe("narration (notes, marks, captions)", () => {
   it("skips transcription for a capture with no audio track and keeps the notes", async () => {
     const dir = takeDir();
     const { transcribe, calls } = fakeTranscribe();
-    const result = await processRecording({ dir, videoPath: silent, deps: { transcribe }, config: RULES_ONLY, narration: [{ startMs: 500, text: "Page loaded" }] });
+    const provider = await fakeProvider(() => ({ status: 400, json: {} }));
+    servers.push(provider.close);
+    const config = { ...RULES_ONLY, model: { baseUrl: provider.baseUrl, apiKey: "k", model: "test/model" } };
+    const result = await processRecording({ dir, videoPath: silent, deps: { transcribe }, config, narration: [{ startMs: 500, text: "Page loaded" }] });
+    assert.equal(provider.seen.length, 0);
     assert.equal(calls.length, 0, "nothing to transcribe");
-    assert.equal(result.transcriptEngine, "narration notes");
+    assert.match(result.transcriptEngine, /no audio track/);
+    assert.equal(result.planner, "rules");
+    assert.deepEqual(readJson(dir, "transcript.json").segments, []);
     const arec = readText(dir, "recording.arec");
     assert.ok(arec.includes("- Status: Complete"));
     assert.ok(arec.includes("The recording has no audio track"));
     assert.ok(!arec.includes("No recognized speech"), "silence is a fact here, not a gap");
   });
 
-  it("splits notes into segments and drops a note at an instant a planned moment covers", () => {
-    const segs = narrationSegments([{ startMs: 0, text: "a" }, { startMs: 1_000, text: "b" }, { startMs: 9_000, text: " " }], 10_000);
-    assert.deepEqual(segs, [
-      { startMs: 0, endMs: 1_000, text: "Narration: a" },
-      { startMs: 1_000, endMs: 6_000, text: "Narration: b" },
-    ]);
+  it("sends only the supplied subtitles to the planner even with simultaneous marks", async () => {
+    const provider = await fakeProvider(() => ({
+      status: 200, json: { choices: [{ message: { content: JSON.stringify({ moments: [] }) } }] },
+    }));
+    servers.push(provider.close);
+    const dir = takeDir();
+    const config = { ...RULES_ONLY, model: { baseUrl: provider.baseUrl, apiKey: "k", model: "test/model" } };
+    const transcript = { label: "captions", segments: [{ startMs: 500, endMs: 1200, text: "Narration: actual subtitle" }] };
+    await processRecording({
+      dir, videoPath: silent, deps: { transcribe: fakeTranscribe().transcribe }, config, transcript,
+      narration: [{ startMs: 500, text: "local-only-mark" }, { startMs: 500, text: "other-private-mark" }],
+    });
+    assert.equal(provider.seen.length, 1);
+    const request = JSON.stringify(provider.seen[0]);
+    assert.match(request, /actual subtitle/);
+    assert.doesNotMatch(request, /local-only-mark|other-private-mark/);
+    assert.deepEqual(readJson(dir, "transcript.json").segments, transcript.segments);
+    const [marks, speech] = readText(dir, "recording.arec").split("## Agent marks\n\n")[1].split("## Transcript");
+    assert.match(marks, /local-only-mark/);
+    assert.match(marks, /other-private-mark/);
+    assert.doesNotMatch(speech, /local-only-mark|other-private-mark/);
+    assert.equal(readJson(dir, "frames.json").length, 1);
+  });
+
+  it("reuses a planned frame at the same timestamp", () => {
     const moments = narrationMoments([{ startMs: 2_000, text: "dup" }, { startMs: 3_000, text: "new" }], [{ timestamp_ms: 2_000, frame_at_ms: 2_000, reason: "click" }], 10_000);
     assert.deepEqual(moments.map((m) => m.timestamp_ms), [3_000]);
   });

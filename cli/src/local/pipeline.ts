@@ -4,7 +4,8 @@
  *
  *   recording.mp4          the video (moved or copied in)
  *   recording.cursor.json  interaction sidecar, when there is one
- *   transcript.json        timestamped segments
+ *   transcript.json        timestamped speech or supplied subtitles
+ *   agent-marks.json       optional local notes, separate from speech
  *   moments.json           the planned moments
  *   frames/<ms>.jpg        one screenshot per moment, named by timestamp_ms
  *   frames.json            frame index
@@ -16,9 +17,7 @@
  * place of an upload. Nothing here talks to Clipy. The only network traffic is
  * what a configured transcription or model provider does.
  *
- * Notes, marks and proof captions arrive as `narration`: they are added to the
- * transcript (labelled as narration) and each one also gets a key moment and
- * a frame, so an agent sees what the driver pointed out.
+ * Marks are saved and framed locally, outside the speech planner.
  */
 import { checkImport, type StorageMode } from "./storage.js";
 import { lstat, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
@@ -65,10 +64,7 @@ export interface SidecarEvent {
   active?: boolean;
 }
 
-/**
- * A note, mark or caption on the recording clock. It becomes a transcript
- * segment (labelled narration) and a key moment with a frame.
- */
+/** A local annotation on the recording clock. */
 export interface NarrationNote {
   startMs: number;
   endMs?: number;
@@ -236,23 +232,6 @@ export type PlannedFrameMoment = Omit<LocalMoment, "source"> & {
   overview?: true;
 };
 
-/** Label that keeps a note apart from recognized speech in the transcript. */
-export const NARRATION_PREFIX = "Narration: ";
-
-/** Notes as transcript segments: each runs until the next note, at most 5 s. */
-export function narrationSegments(notes: readonly NarrationNote[], durationMs: number): TranscriptSegment[] {
-  const sorted = notes
-    .filter((n) => Number.isFinite(n.startMs) && n.text.trim())
-    .map((n) => ({ ...n, startMs: Math.min(Math.max(0, Math.round(n.startMs)), durationMs) }))
-    .sort((a, b) => a.startMs - b.startMs);
-  return sorted.map((n, i) => {
-    const next = sorted[i + 1]?.startMs ?? durationMs;
-    const fallbackEnd = Math.max(n.startMs, Math.min(n.startMs + 5000, Math.max(next, n.startMs + 500), durationMs));
-    const endMs = n.endMs !== undefined && Number.isFinite(n.endMs) ? Math.max(n.startMs, Math.min(Math.round(n.endMs), durationMs)) : fallbackEnd;
-    return { startMs: n.startMs, endMs, text: `${NARRATION_PREFIX}${n.text.trim()}` };
-  });
-}
-
 /** One moment per note, skipping any instant a planned moment already covers. */
 export function narrationMoments(
   notes: readonly NarrationNote[],
@@ -271,7 +250,7 @@ export function narrationMoments(
     out.push({
       timestamp_ms: t,
       frame_at_ms: frameAt,
-      reason: `Narration: ${text.length > 300 ? `${text.slice(0, 297)}...` : text}`,
+      reason: `Mark: ${text.length > 300 ? `${text.slice(0, 297)}...` : text}`,
       source: "narration",
     });
   }
@@ -456,6 +435,14 @@ export async function processRecording(options: ProcessOptions): Promise<Process
     const durationMs = Math.max(1, Math.round(options.durationMs && options.durationMs > 0 ? options.durationMs : await probeDurationMs(ffmpeg, video, signal)));
     doc.durationMs = durationMs;
     metadata.duration_ms = durationMs;
+    const narration = (options.narration ?? [])
+      .filter((n) => Number.isFinite(n.startMs) && n.text.trim())
+      .map((n) => ({ ...n, startMs: Math.min(Math.max(0, Math.round(n.startMs)), durationMs), text: n.text.trim() }))
+      .sort((a, b) => a.startMs - b.startMs);
+    if (narration.length) {
+      doc.marks = narration;
+      await writeJson(join(dir, "agent-marks.json"), narration);
+    }
     if (interactions) {
       await writeJson(join(dir, "recording.cursor.json"), {
         version: 1,
@@ -468,9 +455,7 @@ export async function processRecording(options: ProcessOptions): Promise<Process
     await writeArec();
 
     // 2. Transcript.
-    const narration = options.narration ?? [];
     await setStatus("transcribing", options.transcript ? "Reading the supplied transcript" : "Transcribing");
-    let transcribed = false;
     let silent = false;
     // Set before the request goes out: a provider that received the audio and
     // then failed, or a take cancelled mid-request, must still disclose it.
@@ -499,7 +484,6 @@ export async function processRecording(options: ProcessOptions): Promise<Process
         const result = await options.deps.transcribe(video, options.config.transcription, { signal });
         if (result.engine === "silence") { audioSent = false; silent = true; }
         if (result.words?.length) await writeJson(join(dir, "speech-words.json"), result.words);
-        transcribed = result.engine !== "silence";
         transcriptOut = { engine: engineLabel(result), language: result.language, segments: result.segments, gaps: result.gaps };
       } catch (error) {
         checkAbort();
@@ -510,12 +494,8 @@ export async function processRecording(options: ProcessOptions): Promise<Process
       }
     }
     checkAbort();
-    const spoken = boundedSegments(transcriptOut.segments, durationMs);
-    const noteSegments = boundedSegments(narrationSegments(narration, durationMs), durationMs);
-    const segments = [...spoken, ...noteSegments].sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
-    if (noteSegments.length > 0) {
-      transcriptOut.engine = spoken.length > 0 || transcribed ? `${transcriptOut.engine} plus narration notes` : "narration notes";
-    }
+    const segments = boundedSegments(transcriptOut.segments, durationMs)
+      .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
     for (const gap of transcriptOut.gaps) {
       doc.transcript.gaps.push(`Transcript gap from ${gap.startMs} to ${gap.endMs} ms: ${gap.reason}`);
     }
@@ -543,7 +523,7 @@ export async function processRecording(options: ProcessOptions): Promise<Process
       interactionSelection: INTERACTION_SELECTION,
       ...(captureForPlanner(options.geometry) ? { capture: captureForPlanner(options.geometry) } : {}),
     };
-    const provider: ModelProvider | null = options.config.model ?? null;
+    const provider: ModelProvider | null = segments.length ? options.config.model ?? null : null;
     let planner: "rules" | "rules+model" = "rules";
     let modelFallback: string | null = null;
     if (!provider && segments.length && ["ark-agent-plan", "ark-api"].includes(options.config.transcription.kind)) {
@@ -553,7 +533,7 @@ export async function processRecording(options: ProcessOptions): Promise<Process
     let planned: LocalMoment[];
     // The planner only calls the model when there is a transcript. Disclose it
     // before the request, so a failure or cancel mid-request still says so.
-    const modelCalled = provider !== null && segments.length > 0;
+    const modelCalled = provider !== null;
     if (modelCalled) {
       doc.dataBoundary = dataBoundary(options.config, { audioSent, modelCalled });
       await writeArec();
@@ -639,8 +619,11 @@ export async function processRecording(options: ProcessOptions): Promise<Process
       try {
         if (options.moveVideo || options.origin?.kind !== "import" || doc.state !== "complete" ||
             warnings.length || modelFallback || doc.captureGaps.length || frames.length !== moments.length ||
-            (!doc.transcript.noAudio && !silent && (!spoken.length || transcriptOut.gaps.length))) {
+            (!doc.transcript.noAudio && !silent && (!segments.length || transcriptOut.gaps.length))) {
           throw new Error("处理不完整");
+        }
+        if (narration.length && JSON.stringify(JSON.parse(await readFile(join(dir, "agent-marks.json"), "utf8"))) !== JSON.stringify(narration)) {
+          throw new Error("标记与 AREC 不一致");
         }
         const copy = await checkImport(dir, options.videoPath, frames, ffmpeg, renderLocalArec(doc), signal);
         doc.lightweight = true;

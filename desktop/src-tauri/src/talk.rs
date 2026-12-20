@@ -30,10 +30,8 @@
 //! - It never starts over a recording that is already running (a person's
 //!   or an agent's), and a take stopped from the recording controls still
 //!   pastes, since the user asked for it.
-//! - The paste never waits for moment selection, and waits for a
-//!   downloaded model only briefly (`FINAL_WORDS_WAIT`): past that it pastes
-//!   the words already heard live. The AREC path is usable at once (it says
-//!   Preparing) and is updated in place, which is what an agent reads.
+//! - Show pastes settled transcript text and a local AREC path without
+//!   waiting for moment selection. The AREC is updated in place.
 //! - A failure never loses a show take; it stays in Local recordings, and the
 //!   notification says what happened. A dictation keeps nothing: its audio
 //!   lives in memory until the paste.
@@ -181,11 +179,6 @@ const EXTERNAL_STOP_WAIT: Duration = Duration::from_secs(10);
 /// path without it.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 const WORDS_WAIT: Duration = Duration::from_secs(6);
-/// How long a show take's paste waits for the final words before pasting
-/// the words already saved. Parakeet normally finishes well inside this; a
-/// cold or slow model no longer holds the paste.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-const FINAL_WORDS_WAIT: Duration = Duration::from_millis(1200);
 
 /// The show key (words and recording). The name predates dictation.
 const KEY_STORE: &str = "talk_key";
@@ -1119,29 +1112,15 @@ fn words_settled(stage: &str) -> Option<bool> {
     }
 }
 
-/// The words for a show take's paste. The final words win when they settle
-/// within `FINAL_WORDS_WAIT`; after that, the take's complete live words
-/// (the Mac's live Apple Speech pass, saved cleaned and spelled before a
-/// downloaded model re-transcribes, `local::talk_live_words`) are pasted
-/// rather than holding the paste for the model. Partial words are never
-/// pasted. With no live words it keeps waiting until `wait`. The AREC fills
-/// in with the final words either way, and says Preparing until then.
+/// Wait for final words only. Never paste an interim ASR hypothesis.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 async fn wait_for_words(dir: &Path, wait: Duration) -> Words {
     let started = std::time::Instant::now();
     loop {
         match crate::local::read_status(dir).and_then(|s| words_settled(&s.stage)) {
             Some(true) => return Words::Done(crate::local::transcript_words(dir)),
-            Some(false) => {
-                return crate::local::talk_live_words(dir)
-                    .map_or(Words::NotReady, |words| Words::Done(Some(words)))
-            }
+            Some(false) => return Words::NotReady,
             None => {}
-        }
-        if started.elapsed() >= FINAL_WORDS_WAIT {
-            if let Some(words) = crate::local::talk_live_words(dir) {
-                return Words::Done(Some(words));
-            }
         }
         if started.elapsed() >= wait {
             return Words::NotReady;
@@ -1716,7 +1695,7 @@ const PLAN_DICTATION_MAX_WAIT_MS: u64 = 30 * 60_000;
 impl PlanDictation {
     /// Starts sending `pcm`, or `None` when the cloud is not chosen.
     fn start(app: &AppHandle, pcm: &[f32]) -> Option<Self> {
-        if pcm.is_empty() || !crate::local::recordings_transcribed_elsewhere(app) {
+        if pcm.is_empty() {
             return None;
         }
         let audio_ms = pcm.len() as u64 * 1000 / u64::from(crate::dictation::PCM_RATE);
@@ -1758,7 +1737,7 @@ impl PlanDictation {
             }
             Ok(Ok(Some((Ok(transcript), took)))) => (transcript, took),
         };
-        let (segments, _gaps) = crate::local::merge_model_transcript(&[], &transcript);
+        let segments = crate::local::model_segments(&transcript.segments);
         // Counts and milliseconds only, never words.
         tracing::info!(
             engine = transcript.engine.as_str(),
@@ -2289,10 +2268,6 @@ mod mac {
     }
 
     async fn begin(app: &AppHandle) -> anyhow::Result<(String, PathBuf)> {
-        if !crate::local::recordings_transcribed_elsewhere(app) {
-            prewarm_model(app);
-        }
-        crate::local::preflight_new_recording(app).await?;
         let settings = crate::commands::get_recording_settings(app.clone()).unwrap_or_default();
         let mut audio = settings.audio;
         // Your voice is the point; the computer's own audio would only
@@ -2332,20 +2307,9 @@ mod mac {
         Ok((recording_id, dir))
     }
 
-    /// Opens the saved microphone and starts listening while the same
-    /// account and Speech checks a Local take runs happen alongside (on the
-    /// first dictation that check is the Speech Recognition prompt), so no
-    /// words are lost to them. The capture goes into the session as soon as
-    /// it opens, so a release or Esc during the checks stops the microphone
-    /// at once (`request_end`); live recognition waits for the checks
-    /// (`install` calls `recognize`). Returns the language Apple Speech
-    /// transcribes in (for the English-only filler pass).
+    /// Install microphone capture promptly so release or Esc can stop it.
     async fn begin_dictation(app: &AppHandle) -> anyhow::Result<Option<String>> {
         prewarm_model(app);
-        let check_app = app.clone();
-        let checks = tauri::async_runtime::spawn(async move {
-            crate::local::preflight_new_recording(&check_app).await
-        });
         let settings = crate::commands::get_recording_settings(app.clone()).unwrap_or_default();
         let device = settings.audio.mic_device_id;
         std::thread::spawn(crate::transcription_dictionary::rules::warm_sound_alike);
@@ -2356,14 +2320,7 @@ mod mac {
         .await
         .map_err(|e| anyhow::anyhow!("dictation capture task: {e}"))
         .and_then(|opened| opened);
-        let capture = match opened {
-            Ok(capture) => capture,
-            Err(err) => {
-                // The checks may still be showing a prompt; let them finish
-                // on their own, there is nothing to start.
-                return Err(err);
-            }
-        };
+        let capture = opened?;
         let orphan = {
             let mut guard = SESSION.lock();
             match guard.as_mut() {
@@ -2381,17 +2338,6 @@ mod mac {
         if let Some(capture) = orphan {
             let _ = tauri::async_runtime::spawn_blocking(move || capture.abort()).await;
             return Ok(None);
-        }
-        let checked = checks
-            .await
-            .map_err(|e| anyhow::anyhow!("dictation checks task: {e}"))
-            .and_then(|checked| checked);
-        if let Err(err) = checked {
-            let capture = SESSION.lock().as_mut().and_then(|s| s.capture.take());
-            if let Some(capture) = capture {
-                let _ = tauri::async_runtime::spawn_blocking(move || capture.abort()).await;
-            }
-            return Err(err);
         }
         Ok(Some("zh-CN".into()))
     }
@@ -3161,10 +3107,6 @@ mod win {
     /// A Local take of the display under the pointer, the saved mic forced
     /// on and system audio off (it would muddy the words), no countdown.
     async fn begin_show(app: &AppHandle) -> anyhow::Result<(String, PathBuf)> {
-        if !crate::local::recordings_transcribed_elsewhere(app) {
-            prewarm_model(app);
-        }
-        crate::local::preflight_new_recording(app).await?;
         let settings = crate::commands::get_recording_settings(app.clone()).unwrap_or_default();
         let mut audio = settings.audio;
         audio.include_mic = true;
@@ -3237,10 +3179,6 @@ mod win {
         if !streaming || !crate::transcription_models::pc::low_end() {
             prewarm_model(app);
         }
-        let check_app = app.clone();
-        let checks = tauri::async_runtime::spawn(async move {
-            crate::local::preflight_new_recording(&check_app).await
-        });
         let settings = crate::commands::get_recording_settings(app.clone()).unwrap_or_default();
         let device = settings.audio.mic_device_id;
         let model = SESSION.lock().as_ref().and_then(|session| session.model);
@@ -3272,17 +3210,6 @@ mod win {
         if let Some(capture) = orphan {
             let _ = tauri::async_runtime::spawn_blocking(move || capture.abort()).await;
             return Ok(());
-        }
-        let checked = checks
-            .await
-            .map_err(|e| anyhow::anyhow!("dictation checks task: {e}"))
-            .and_then(|checked| checked);
-        if let Err(err) = checked {
-            let capture = SESSION.lock().as_mut().and_then(|s| s.capture.take());
-            if let Some(capture) = capture {
-                let _ = tauri::async_runtime::spawn_blocking(move || capture.abort()).await;
-            }
-            return Err(err);
         }
         Ok(())
     }
@@ -3557,7 +3484,7 @@ mod win {
                             segments = transcript.segments.len(),
                             "dictation model transcript"
                         );
-                        let (segments, _gaps) = crate::local::merge_model_transcript(&[], &transcript);
+                        let segments = crate::local::model_segments(&transcript.segments);
                         if segments.is_empty() {
                             ModelHeard::Empty
                         } else {
@@ -4366,11 +4293,6 @@ mod tests {
         }
     }
 
-    fn write_live_words(dir: &Path, words: &str) {
-        let segments = serde_json::json!([{"start_ms": 0, "end_ms": 900, "text": words}]);
-        std::fs::write(dir.join("talk-live-words.json"), segments.to_string()).unwrap();
-    }
-
     #[tokio::test]
     async fn show_paste_takes_settled_words_at_once() {
         let dir = tempfile::tempdir().unwrap();
@@ -4382,39 +4304,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn show_paste_does_not_wait_for_a_slow_model_when_live_words_exist() {
-        let dir = tempfile::tempdir().unwrap();
-        // Live words saved, a downloaded model still re-transcribing; a
-        // partial transcript.json from the file path is never pasted.
-        write_take(dir.path(), "transcribing", Some("partial words"));
-        write_live_words(dir.path(), "live words");
-        let started = std::time::Instant::now();
-        let words = wait_for_words(dir.path(), WORDS_WAIT).await;
-        assert_eq!(words, Words::Done(Some("live words".into())));
-        let took = started.elapsed();
-        assert!(took >= FINAL_WORDS_WAIT && took < FINAL_WORDS_WAIT + Duration::from_secs(3));
-    }
-
-    #[tokio::test]
     async fn show_paste_never_pastes_a_partial_transcript() {
         let dir = tempfile::tempdir().unwrap();
         write_take(dir.path(), "transcribing", Some("partial words"));
-        let wait = FINAL_WORDS_WAIT + Duration::from_millis(300);
+        let wait = Duration::from_millis(100);
         assert_eq!(wait_for_words(dir.path(), wait).await, Words::NotReady);
     }
 
     #[tokio::test]
-    async fn show_paste_keeps_saved_words_when_processing_fails() {
+    async fn show_paste_ignores_unfinished_words_on_failure() {
         let dir = tempfile::tempdir().unwrap();
         write_take(dir.path(), "failed", Some("partial words"));
-        write_live_words(dir.path(), "live words");
-        assert_eq!(
-            wait_for_words(dir.path(), WORDS_WAIT).await,
-            Words::Done(Some("live words".into()))
-        );
-        let empty = tempfile::tempdir().unwrap();
-        write_take(empty.path(), "failed", Some("partial words"));
-        assert_eq!(wait_for_words(empty.path(), WORDS_WAIT).await, Words::NotReady);
+        assert_eq!(wait_for_words(dir.path(), WORDS_WAIT).await, Words::NotReady);
     }
 
     #[test]
