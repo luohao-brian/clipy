@@ -65,7 +65,9 @@ async fn sends_the_planner_request() {
     assert_eq!(body["max_tokens"], 4096);
     assert_eq!(body["response_format"]["type"], "json_object");
     assert_eq!(body["messages"][0]["role"], "system");
-    assert_eq!(body["messages"][0]["content"], SYSTEM_PROMPT);
+    let prompt = body["messages"][0]["content"].as_str().unwrap();
+    assert_eq!(prompt, SYSTEM_PROMPT);
+    assert_eq!(prompt.matches("简体中文").count(), 1);
     let user: Value =
         serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
     assert_eq!(user["durationMs"], 10_000);
