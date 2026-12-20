@@ -11,7 +11,7 @@ import { config, ffmpeg, helper, profile, recordings, restrictNetwork, transcrib
 import { processRecording } from "./local/pipeline.js";
 import { readTranscriptFile } from "./local/transcriptFile.js";
 
-const version = "0.24.0-local.6";
+const version = "0.24.0-local.8";
 const help = `Clipy Local ${version} · 简体中文 · 方舟 Agent Plan / 方舟 API
 clipy mcp                                         启动本地 stdio MCP 服务
 clipy list | clipy describe <工具名> | clipy call <工具名> [JSON 或 -]

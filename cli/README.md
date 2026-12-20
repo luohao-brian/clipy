@@ -58,6 +58,6 @@ node scripts/package-desktop.mjs win32 "$RELEASE" "$OUTPUT" "$FFMPEG_DIR"
 
 ## 构建与验证
 
-在项目的 cli 目录构建，默认复用同一工程 ../desktop 的前端依赖和语音识别源码。可通过 `CLIPY_DESKTOP_SOURCE` 指定另一份桌面端源代码。需要 Node 22 以上和 Rust。执行 `npm ci --ignore-scripts`、`npm test` 后，通过 `npm pack --ignore-scripts` 制作本机包。仅打包本地命令及使用同一份 Rust 实现的语音助手。使用 `npm install --global --ignore-scripts ./clipy-cli-0.24.0-local.6.tgz` 安装，并将 `skills/clipy/SKILL.md` 安装到 `~/.agents/skills/clipy/SKILL.md`。
+在项目的 cli 目录构建，默认复用同一工程 ../desktop 的前端依赖和语音识别源码。可通过 `CLIPY_DESKTOP_SOURCE` 指定另一份桌面端源代码。需要 Node 22 以上和 Rust。执行 `npm ci --ignore-scripts`、`npm test` 后，通过 `npm pack --ignore-scripts` 制作本机包。仅打包本地命令及使用同一份 Rust 实现的语音助手。使用 `npm install --global --ignore-scripts ./clipy-cli-0.24.0-local.8.tgz` 安装，并将 `skills/clipy/SKILL.md` 安装到 `~/.agents/skills/clipy/SKILL.md`。
 
 直接阅读已有 AREC 无需网络。模型调用失败时不切换供应商，CLI 报告部分结果并返回非零退出码。操作步骤见 [本地技能](skills/clipy/SKILL.md)。

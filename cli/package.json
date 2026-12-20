@@ -1,6 +1,6 @@
 {
   "name": "@clipy/cli",
-  "version": "0.24.0-local.6",
+  "version": "0.24.0-local.8",
   "description": "Clipy Local · 中文录制与本地 AREC · 方舟 Agent Plan / 方舟 API",
   "license": "MIT AND Apache-2.0",
   "type": "module",
