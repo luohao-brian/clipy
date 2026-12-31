@@ -40,6 +40,14 @@ for (const platform of ["linux", "win32"]) {
     const [entry] = record.entries;
     assert.equal(entry.id, "clipy");
     assert.equal(entry.scope, "user");
+    assert.equal(entry.name, "Clipy Local");
+    assert.ok(entry.aliases.includes("clipy.local"));
+    const [cli, gui] = entry.interfaces;
+    assert.deepEqual(entry.interfaces.map(v => [v.id, v.type]), [["cli", "cli"], ["desktop", "gui"]]);
+    assert.equal(entry.entrypoints[cli.entrypoint], win ? node : paths.launcher);
+    assert.deepEqual(cli.prefix, win ? [join(paths.app, "index.mjs")] : []);
+    assert.equal(entry.entrypoints[gui.entrypoint], join(paths.app, win ? "clipy-desktop.exe" : "clipy-desktop"));
+    if (win) assert.equal(cli.entrypoint, entry.mcp.entrypoint);
     assert.equal(entry.entrypoints[entry.mcp.entrypoint], node);
     assert.deepEqual(entry.mcp, { id: "clipy", transport: "stdio", entrypoint: 2, args: [join(paths.app, "index.mjs"), "mcp"] });
     assert.ok(Buffer.byteLength(entry.purpose) <= 256);

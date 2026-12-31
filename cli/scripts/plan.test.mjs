@@ -192,6 +192,12 @@ test("stdio MCP exposes the Local workflow, validates recording scopes and never
     "list_recordings", "list_sources", "mark", "open_app", "read_arec", "record", "recording_status",
     "start_recording", "stop_recording"]);
   assert.equal(list.tools.every(t => t.inputSchema.type === "object" && !t.inputSchema.additionalProperties), true);
+  const reads = list.tools.filter(t => t.annotations?.readOnlyHint);
+  assert.deepEqual(reads.map(t => t.name).sort(), ["doctor", "job_status", "list_recordings", "read_arec", "recording_status"]);
+  for (const t of reads) {
+    assert.equal(t.annotations.destructiveHint, false);
+    assert.equal(t.annotations.openWorldHint, false);
+  }
   for (const r of denied) assert.equal(r.isError, true);
   assert.doesNotMatch(JSON.stringify(denied), /secret/);
 });

@@ -106,8 +106,15 @@ async function waitFor(work: Promise<Result>) {
   return reply({ jobId, status: "processing", next: "job_status" });
 }
 
+// Only reads of Clipy state and local recordings qualify. Enumerating
+// other windows and launching the desktop require separate permissions.
+const localReads = new Set(["doctor", "recording_status", "job_status", "list_recordings", "read_arec"]);
 function tool<S extends z.ZodType>(name: string, description: string, schema: S, run: (args: z.infer<S>) => Promise<Reply>) {
-  return { name, description, inputSchema: z.toJSONSchema(schema, { io: "input" }), call: (args: unknown) => run(schema.parse(args)) };
+  return {
+    name, description, inputSchema: z.toJSONSchema(schema, { io: "input" }),
+    ...(localReads.has(name) && { annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } }),
+    call: (args: unknown) => run(schema.parse(args)),
+  };
 }
 const tools = [
   tool("doctor", "检查本地版、语音与文本配置、解码器及桌面连接。hasKey 和 hasSpeechKey 只返回布尔值。", empty,

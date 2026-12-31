@@ -42,14 +42,22 @@ export function desktopPaths(home, env, platform) {
 }
 
 export function environmentRecord(paths, version, node, platform) {
-  const app = join(paths.app, platform === "win32" ? "clipy-desktop.exe" : "clipy-desktop");
+  const windows = platform === "win32";
+  const app = join(paths.app, windows ? "clipy-desktop.exe" : "clipy-desktop");
+  const cli = join(paths.app, "index.mjs");
   return {
     schema_version: 2, writer: "desktop_install", operation_id: null, machine_id: null, recorded_at: new Date().toISOString(),
     entries: [{
       id: "clipy", scope: "user", version, artifact_sha256: null, artifact_format: null,
+      name: "Clipy Local", aliases: ["Clipy", "clipy.local"],
       entrypoints: [paths.launcher, app, node],
+      // Keep the installed MCP index stable. Windows runs the CLI via Node, never the .cmd shim.
+      interfaces: [
+        { id: "cli", type: "cli", entrypoint: windows ? 2 : 0, prefix: windows ? [cli] : [], purpose: "录屏 操作录制 关键截图" },
+        { id: "desktop", type: "gui", entrypoint: 1, prefix: [], purpose: "Clipy Local 录制器" },
+      ],
       // Use node directly. CUA starts stdio without a shell, including on Windows.
-      mcp: { id: "clipy", transport: "stdio", entrypoint: 2, args: [join(paths.app, "index.mjs"), "mcp"] },
+      mcp: { id: "clipy", transport: "stdio", entrypoint: 2, args: [cli, "mcp"] },
       purpose: "Record a selected window, add timed notes, import video and read local AREC evidence.",
       usage: {
         environment: "Use doctor and open_app, then list_sources. For a terminal-only gateway use clipy list, clipy describe and clipy call. Select one window by id. Audio is off by default. Keep recordingId for mark and stop_recording. Use read_arec on the same desktop.",

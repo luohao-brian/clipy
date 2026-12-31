@@ -29,6 +29,7 @@ CLI 通过本机 Unix 套接字（macOS、Linux）或 Windows 命名管道控制
 {"server_id":"clipy","tool_name":"read_arec","arguments":{"path":"/本机路径/recording.arec"}}
 ```
 
+- CUA 只读调用可查询 `doctor`、`recording_status`、`job_status`、`list_recordings` 和 `read_arec`。枚举其他窗口、打开应用、录制和导入需要相应的额外权限。
 - `doctor` 和 `open_app` 返回录制器状态与模型配置。检查 `app.edition`、`app.phase` 和 `app.signedIn`。模型缺少凭据时 `ok` 为 false，静音录制、规则选帧和读取仍可使用。选定的服务需要在各桌面单独配置。
 - 录制只选一个窗口或显示器，传入字符串 ID。默认关闭麦克风和系统音频。仅在用户要求时开启 `mic` 或 `systemAudio`。Windows 使用 WGC 窗口源，Linux X11 使用 XComposite。首次授权在 Clipy 窗口内确认。
 - 用 `recording_status` 查看进度，`agentSession.storageMode` 是本次选择，顶层 `storageMode` 是默认值。只操作自己启动的录制。放弃录制需 `abort_recording` 并提供 `recordingId` 和 `discard=true`。定时录制可直接用 `record`，提供窗口和 `seconds`。
